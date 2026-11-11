@@ -13,10 +13,12 @@ one job, and the job loops until nothing is left.
 import json
 from dataclasses import dataclass, field
 
-from sqlalchemy import bindparam, text
+from sqlalchemy import bindparam, delete, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.types import Text
+
+from app.db.models import AgentActivity
 
 MAX_BACKOFF_SECONDS = 600
 STALE_AFTER_SECONDS = 600  # a job "running" this long belongs to a worker that died
@@ -53,13 +55,14 @@ class Job:
     max_attempts: int = 6
 
 
-async def enqueue(db: AsyncSession, kind: str, student_id: str | None, payload: dict | None = None) -> None:
-    """Queue a job unless one is already waiting for the same kind and student."""
-    await db.execute(
+async def enqueue(db: AsyncSession, kind: str, student_id: str | None, payload: dict | None = None) -> bool:
+    """Queue a job unless one is already waiting for the same kind and student. True if a new job was queued."""
+    result = await db.execute(
         text("""INSERT INTO jobs (kind, student_id, payload) VALUES (:k, :s, CAST(:p AS jsonb))
                 ON CONFLICT (kind, student_id) WHERE status = 'queued' DO NOTHING"""),
         {"k": kind, "s": student_id, "p": json.dumps(payload or {})},
     )
+    return result.rowcount > 0
 
 
 class JobQueue:
@@ -86,6 +89,9 @@ class JobQueue:
                         WHERE kind = ANY(:kinds)
                           AND ((status = 'queued' AND run_after <= now())
                                OR (status = 'running' AND locked_at < now() - make_interval(secs => :stale)))
+                          AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.kind = jobs.kind AND r.student_id = jobs.student_id
+                                          AND r.status = 'running' AND r.id <> jobs.id
+                                          AND r.locked_at >= now() - make_interval(secs => :stale))
                         ORDER BY run_after, id LIMIT 1 FOR UPDATE SKIP LOCKED""").bindparams(
                     bindparam("kinds", type_=ARRAY(Text))),
                 {"kinds": kinds, "stale": STALE_AFTER_SECONDS},
@@ -102,13 +108,38 @@ class JobQueue:
 
         return Job(claimed[0], claimed[1], claimed[2], claimed[3] or {}, claimed[4], claimed[5])
 
+    async def _fold_activity(self, db: AsyncSession, job: Job) -> None:
+        """This job was dropped for a newer waiting one: move its reason onto the waiting job's activity line (if it fits)
+        and remove its own line, so nothing stays "running" forever and the student's request is not lost."""
+        activity = (job.payload or {}).get("activity_id")
+
+        if not activity or not job.student_id:
+            return
+
+        await db.execute(
+            text("""UPDATE agent_activity w SET reason = w.reason || ' and ' || o.reason
+                    FROM agent_activity o, jobs wj
+                    WHERE o.id = :act AND wj.kind = :k AND wj.student_id = :s AND wj.status = 'queued'
+                      AND w.id = (wj.payload->>'activity_id')::bigint AND w.id <> o.id
+                      AND o.reason <> '' AND position(o.reason in w.reason) = 0
+                      AND length(w.reason) + 5 + length(o.reason) <= 255"""),
+            {"act": activity, "k": job.kind, "s": job.student_id},
+        )
+        await db.execute(delete(AgentActivity).where(AgentActivity.id == activity))
+
+    async def touch(self, job: Job) -> None:
+        """Heartbeat: a job that is still being worked on keeps its lease, so a slow one is not claimed twice."""
+        async with self.factory() as db, db.begin():
+            await db.execute(text("UPDATE jobs SET locked_at = now() WHERE id = :id AND status = 'running'"), {"id": job.id})
+
     async def complete(self, job: Job) -> None:
         async with self.factory() as db, db.begin():
             await db.execute(text("UPDATE jobs SET status = 'done', locked_at = NULL, last_error = NULL, updated_at = now() WHERE id = :id"),
                              {"id": job.id})
 
     async def fail(self, job: Job, error: str) -> bool:
-        """Retry later with backoff, or give up after max_attempts. Returns True if it will retry."""
+        """Retry later with backoff, or give up after max_attempts. Returns True only if this job will run again; False
+        when it gave up or was dropped because a newer job for the same student is already waiting (that one does the work)."""
         error = error[:120]
 
         async with self.factory() as db, db.begin():
@@ -130,5 +161,7 @@ class JobQueue:
             if requeued.rowcount == 0:
                 await db.execute(text("UPDATE jobs SET status = 'done', locked_at = NULL, last_error = :e, updated_at = now() WHERE id = :id"),
                                  {"id": job.id, "e": error})
+                await self._fold_activity(db, job)
+                return False
 
         return True

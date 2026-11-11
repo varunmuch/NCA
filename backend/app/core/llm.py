@@ -6,15 +6,19 @@ structured interaction uses guided JSON decoding (response_format with a
 JSON schema), which has been verified against this deployment.
 """
 
+import asyncio
 import json
 import logging
+import os
 import time
+from contextlib import asynccontextmanager, contextmanager
 from collections.abc import AsyncIterator
 from contextvars import ContextVar
 from typing import Any
 
 import httpx
 
+from app.core import metrics
 from app.core.config import BACKEND_ROOT, config, get_optional_env
 
 
@@ -36,6 +40,129 @@ llm_calls: ContextVar[list | None] = ContextVar("llm_calls", default=None)
 
 class LLMError(Exception):
     """Raised when the model is unreachable or returns unusable output."""
+
+
+class LLMBusy(LLMError):
+    """The model has too many calls in flight and the wait ran out. A student sees BUSY_MESSAGE, never a stack trace."""
+
+
+BUSY_MESSAGE = "The counselor is helping a lot of students right now. Please try again in a minute."
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, "") or default))
+    except ValueError:
+        return default
+
+
+# One GPU: at most this many model calls at once, across live replies and background jobs.
+# Background work gets fewer slots (half, at least one) so it can never starve a live reply.
+LLM_CONCURRENCY = _int_env("CIE_LLM_CONCURRENCY", 4)
+LLM_BACKGROUND_SLOTS = max(1, LLM_CONCURRENCY // 2)
+LLM_QUEUE_MAX = _int_env("CIE_LLM_QUEUE_MAX", 32)  # callers allowed to wait; more are turned away at once
+LLM_WAIT_SECONDS = _int_env("CIE_LLM_WAIT_SECONDS", 20)  # a live reply waits this long for a slot
+LLM_BACKGROUND_WAIT_SECONDS = _int_env("CIE_LLM_BACKGROUND_WAIT_SECONDS", 300)
+
+# True inside background jobs (set by the worker and by background_json/background_completion).
+llm_background: ContextVar[bool] = ContextVar("llm_background", default=False)
+
+
+@contextmanager
+def background_priority():
+    """Model calls made inside run at background priority (fewer slots)."""
+
+    token = llm_background.set(True)
+
+    try:
+        yield
+    finally:
+        llm_background.reset(token)
+
+
+class _Gate:
+    def __init__(self, slots: int, background_slots: int, queue_max: int) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.all = asyncio.Semaphore(slots)
+        self.background = asyncio.Semaphore(background_slots)
+        self.queue_max = queue_max
+        self.waiting = 0
+
+
+_gate: _Gate | None = None
+
+
+def _get_gate() -> _Gate:
+    """Semaphores belong to one event loop, so the gate is made on first use in the running loop."""
+
+    global _gate
+
+    if _gate is None or _gate.loop is not asyncio.get_running_loop():
+        _gate = _Gate(LLM_CONCURRENCY, LLM_BACKGROUND_SLOTS, LLM_QUEUE_MAX)
+
+    return _gate
+
+
+def reset_gate() -> None:
+    """For tests: forget the gate so the next call rebuilds it from the current settings."""
+
+    global _gate
+    _gate = None
+
+
+@asynccontextmanager
+async def model_slot():
+    """Hold one model slot. Raises LLMBusy if the queue is full or the wait times out."""
+
+    gate = _get_gate()
+    background = llm_background.get()
+    wait = LLM_BACKGROUND_WAIT_SECONDS if background else LLM_WAIT_SECONDS
+
+    priority = "background" if background else "live"
+
+    if gate.waiting >= gate.queue_max:
+        metrics.inc("cie_model_busy_rejections_total", priority=priority)
+        raise LLMBusy(BUSY_MESSAGE)
+
+    held_background = False
+    held_all = False
+    gate.waiting += 1
+
+    try:
+        async with asyncio.timeout(wait):
+            if background:
+                await gate.background.acquire()
+                held_background = True
+
+            await gate.all.acquire()
+            held_all = True
+    except TimeoutError:
+        if held_background:
+            gate.background.release()
+
+        metrics.inc("cie_model_busy_rejections_total", priority=priority)
+        raise LLMBusy(BUSY_MESSAGE) from None
+    except BaseException:
+        if held_background:
+            gate.background.release()
+
+        raise
+    finally:
+        gate.waiting -= 1
+
+    metrics.inc("cie_model_calls_total", priority=priority)
+    started = time.monotonic()
+
+    try:
+        yield
+    finally:
+        metrics.observe("cie_model_call_seconds", time.monotonic() - started, priority=priority)
+
+        if held_all:
+            gate.all.release()
+
+        if held_background:
+            gate.background.release()
 
 
 class LLMCutOff(LLMError):
@@ -112,7 +239,7 @@ async def chat_completion(
     started = time.monotonic()
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+        async with model_slot(), httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
             response = await client.post(
                 f"{VLLM_BASE_URL}/v1/chat/completions",
                 json=payload,
@@ -203,31 +330,32 @@ async def chat_stream(
         finish = None
 
         try:
-            async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-                async with client.stream(
-                    "POST", f"{VLLM_BASE_URL}/v1/chat/completions", json=payload
-                ) as response:
-                    response.raise_for_status()
+            async with (
+                model_slot(),
+                httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client,
+                client.stream("POST", f"{VLLM_BASE_URL}/v1/chat/completions", json=payload) as response,
+            ):
+                response.raise_for_status()
 
-                    async for line in response.aiter_lines():
-                        if not line.startswith("data: ") or line == "data: [DONE]":
-                            continue
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: ") or line == "data: [DONE]":
+                        continue
 
-                        chunk = json.loads(line[6:])
+                    chunk = json.loads(line[6:])
 
-                        if chunk.get("usage"):
-                            usage = chunk["usage"]
+                    if chunk.get("usage"):
+                        usage = chunk["usage"]
 
-                        for choice in chunk.get("choices") or []:
-                            finish = choice.get("finish_reason") or finish
-                            text = (choice.get("delta") or {}).get("content")
+                    for choice in chunk.get("choices") or []:
+                        finish = choice.get("finish_reason") or finish
+                        text = (choice.get("delta") or {}).get("content")
 
-                            if text:
-                                if first_token is None:
-                                    first_token = time.monotonic() - started
+                        if text:
+                            if first_token is None:
+                                first_token = time.monotonic() - started
 
-                                produced += text
-                                yield text
+                            produced += text
+                            yield text
         except httpx.HTTPError as exc:
             raise LLMError(f"Model request failed: {exc}") from exc
 
@@ -365,10 +493,12 @@ def untrusted_block(tag: str, text: str) -> str:
 async def background_json(messages: list[dict[str, Any]], **kwargs: Any) -> dict:
     """chat_json for slow background work (plans, roadmaps): the background model."""
 
-    return await chat_json(messages, model=BACKGROUND_MODEL, **kwargs)
+    with background_priority():
+        return await chat_json(messages, model=BACKGROUND_MODEL, **kwargs)
 
 
 async def background_completion(messages: list[dict[str, Any]], **kwargs: Any) -> str:
     """chat_completion for background work (summaries): the background model."""
 
-    return await chat_completion(messages, model=BACKGROUND_MODEL, **kwargs)
+    with background_priority():
+        return await chat_completion(messages, model=BACKGROUND_MODEL, **kwargs)

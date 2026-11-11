@@ -1,7 +1,7 @@
 # Candidate profile; served by infra/run-vllm.sh gemma3-12b
 name: gemma3-12b
 hf_id: google/gemma-3-12b-it
-vllm_image: vllm/vllm-openai:latest   # today's behaviour; pinning is the person's deep-dive item (infra/BASELINE.md records vLLM 0.28.0)
+vllm_image: vllm/vllm-openai:v0.28.0   # pinned (infra/BASELINE.md records 0.28.0)
 served_name: cie-vl
 quantization: null                    # none: BF16, ~24 GB weights, fits one A100 40 GB
 max_model_len: 16384

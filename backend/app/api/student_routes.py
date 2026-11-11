@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from app.core.database import AsyncSessionLocal
-from app.core.llm import LLMError, chat_json, model_healthy
+from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, chat_json, model_healthy
 from app.core.security import current_student_id
 from app.db.models import (
     CareerPlan,
@@ -42,6 +42,7 @@ from app.models.progress import (
     ProgressTimelineUpdate,
 )
 from app.services import account_service
+from app.services.rate_limit import limited
 from app.services import memory_manage
 from app.services import career_catalog
 from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, service_hours, student_record
@@ -310,7 +311,7 @@ async def quiz_majors(payload: AcademicAnswers, student_id: str = Student):
 
     # A plan built before these suggestions gets updated to match them.
     if await agent._has_plan(student_id):
-        agent.queue(student_id, "refresh_plan", "you have new major and minor suggestions from the quiz")
+        await agent.queue(student_id, "refresh_plan", "you have new major and minor suggestions from the quiz")
 
     profile = await get_profile_dict(student_id)
     return await _quiz_result(student_id, profile)
@@ -493,7 +494,7 @@ async def remove_conversation(conversation_id: str, student_id: str = Student):
     return {"status": "deleted"}
 
 
-@router.post("/me/counselor/messages")
+@router.post("/me/counselor/messages", dependencies=[limited("chat")])
 async def send_counselor_message(
     payload: CounselorMessage,
     background: BackgroundTasks,
@@ -515,7 +516,7 @@ def _sse(event: dict) -> str:
     return f"event: {name}\ndata: {data}\n\n"
 
 
-@router.post("/me/counselor/messages/stream")
+@router.post("/me/counselor/messages/stream", dependencies=[limited("chat")])
 async def stream_counselor_message(payload: CounselorMessage, student_id: str = Student):
     """
     The same turn as POST /me/counselor/messages, as server-sent events:
@@ -560,7 +561,7 @@ async def model_health(student_id: str = Student):
     return {"available": await model_healthy()}
 
 
-@router.post("/me/conversations/{conversation_id}/retry")
+@router.post("/me/conversations/{conversation_id}/retry", dependencies=[limited("chat")])
 async def retry_counselor_message(
     conversation_id: str,
     background: BackgroundTasks,
@@ -615,7 +616,7 @@ async def get_documents(student_id: str = Student):
     return {"documents": await documents.list_documents(student_id)}
 
 
-@router.post("/me/documents")
+@router.post("/me/documents", dependencies=[limited("upload")])
 async def upload_document(
     background: BackgroundTasks,
     file: UploadFile = File(...),
@@ -949,10 +950,10 @@ async def get_career_roadmap(slug: str, student_id: str = Student):
 async def create_career_roadmap(slug: str, student_id: str = Student):
     try:
         return await roadmaps.generate_roadmap(student_id, slug)
-    except LLMError:
+    except LLMError as exc:
         raise HTTPException(
             status_code=503,
-            detail="Your roadmap couldn't be created just now. Please try again in a moment.",
+            detail=BUSY_MESSAGE if isinstance(exc, LLMBusy) else "Your roadmap couldn't be created just now. Please try again in a moment.",
         )
 
 
@@ -1014,10 +1015,11 @@ class PlanRevise(BaseModel):
     career_goal: str = Field(default="", max_length=200)
 
 
-def _plan_error() -> HTTPException:
+def _plan_error(exc: Exception | None = None) -> HTTPException:
+    """503 with the same friendly busy line as chat when the model is just full."""
     return HTTPException(
         status_code=503,
-        detail="Your plan couldn't be created just now. Please try again in a moment.",
+        detail=BUSY_MESSAGE if isinstance(exc, LLMBusy) else "Your plan couldn't be created just now. Please try again in a moment.",
     )
 
 
@@ -1026,7 +1028,7 @@ async def get_plans(student_id: str = Student):
     return {"plans": await plans.list_plans(student_id)}
 
 
-@router.post("/me/plans")
+@router.post("/me/plans", dependencies=[limited("plan")])
 async def create_plan(payload: PlanGenerate, student_id: str = Student):
     try:
         return await plans.generate_plan(
@@ -1034,11 +1036,11 @@ async def create_plan(payload: PlanGenerate, student_id: str = Student):
             career_goal=payload.career_goal,
             instruction=payload.instruction,
         )
-    except LLMError:
-        raise _plan_error()
+    except LLMError as exc:
+        raise _plan_error(exc)
 
 
-@router.post("/me/plans/stream")
+@router.post("/me/plans/stream", dependencies=[limited("plan")])
 async def create_plan_stream(payload: PlanGenerate, student_id: str = Student):
     """
     The same as POST /me/plans, as server-sent events: progress lines while
@@ -1053,8 +1055,8 @@ async def create_plan_stream(payload: PlanGenerate, student_id: str = Student):
         try:
             plan = await plans.generate_plan(student_id, career_goal=payload.career_goal, instruction=payload.instruction)
             await queue.put({"event": "done", "plan": plan})
-        except LLMError:
-            await queue.put({"event": "error", "message": _plan_error().detail})
+        except LLMError as exc:
+            await queue.put({"event": "error", "message": _plan_error(exc).detail})
         except Exception:
             logger.exception("Plan stream failed")
             await queue.put({"event": "error", "message": _plan_error().detail})
@@ -1099,7 +1101,7 @@ async def patch_plan(plan_id: str, updates: dict[str, Any], student_id: str = St
     return await plans.update_plan(student_id, plan_id, updates)
 
 
-@router.post("/me/plans/{plan_id}/revise")
+@router.post("/me/plans/{plan_id}/revise", dependencies=[limited("plan")])
 async def revise_plan(plan_id: str, payload: PlanRevise, student_id: str = Student):
     if not payload.instruction.strip() and not payload.career_goal.strip():
         raise HTTPException(status_code=400, detail="Tell the counselor what to change.")
@@ -1111,8 +1113,8 @@ async def revise_plan(plan_id: str, payload: PlanRevise, student_id: str = Stude
             instruction=payload.instruction,
             career_goal=payload.career_goal,
         )
-    except LLMError:
-        raise _plan_error()
+    except LLMError as exc:
+        raise _plan_error(exc)
 
 
 @router.post("/me/plans/{plan_id}/save")

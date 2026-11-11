@@ -1,0 +1,14 @@
+[Unit]
+Description=CareerIntel nightly backup (database dump and uploads)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=exouser
+# Set BACKUP_DIR here (a person's choice; see docs/restore-drill.md) or via a drop-in.
+Environment=BACKUP_DIR=/home/exouser/cie-backups
+Environment=BACKUP_RETENTION_DAYS=14
+ExecStart=/home/exouser/cie/infra/backup/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,7 +1,7 @@
 # Fallback profile: today's model, copied exactly from the previous infra/run-vllm.sh
 name: qwen2.5-vl-32b-awq
 hf_id: Qwen/Qwen2.5-VL-32B-Instruct-AWQ
-vllm_image: vllm/vllm-openai:latest   # pinning is the person's deep-dive item (infra/BASELINE.md records vLLM 0.28.0)
+vllm_image: vllm/vllm-openai:v0.28.0   # pinned (infra/BASELINE.md records 0.28.0)
 served_name: cie-vl
 quantization: awq
 max_model_len: 16384

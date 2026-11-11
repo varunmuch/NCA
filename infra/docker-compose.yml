@@ -1,7 +1,7 @@
 services:
 
   vllm:
-    image: vllm/vllm-openai:latest
+    image: vllm/vllm-openai:v0.28.0
     container_name: cie-vllm
     restart: unless-stopped
     ipc: host
@@ -36,7 +36,7 @@ services:
       - --trust-remote-code
 
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     container_name: cie-postgres
     restart: unless-stopped
 

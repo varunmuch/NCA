@@ -9,28 +9,29 @@ Actions (from a chat message or a change in the record):
 - save_career:    save a career to their list.
 - set_goal:       make a career their goal (then refresh the plan).
 
-Slow work (majors, plans) runs in the background; each job is logged in
-agent_activity so Home and the chat can show what's running and what was
-done, and why. One job of a kind runs per student at a time; a trigger
-that arrives while one is running is folded into it.
+Slow work (majors, plans) runs in the background on the durable jobs table
+(job_queue.py, run by memory/worker.py), so it survives a restart. Each job
+is logged in agent_activity so Home and the chat can show what's running and
+what was done, and why: that row is what the frontend polls. At most one job
+of a kind waits per student; a trigger that arrives while one waits adds its
+reason to it. A job's payload holds only the activity id; the reason text
+stays in agent_activity.
 """
 
-import asyncio
 import logging
+import re
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core.database import AsyncSessionLocal
 from app.db.models import AgentActivity, ProgressTask, ProgressTimeline, SavedCareer
+from app.services import job_queue
 
 logger = logging.getLogger(__name__)
 
-# (student_id, kind) -> extra reasons that arrived while the job ran.
-_running: dict[tuple[str, str], list[str]] = {}
-_tasks: set[asyncio.Task] = set()
-# Plan refreshes asked for while majors were refreshing; run once after.
-_after_majors: dict[str, list[str]] = {}
+# Job kinds this module runs (the worker claims them).
+KINDS = ["refresh_majors", "refresh_plan"]
 
 
 def activity_to_dict(row: AgentActivity) -> dict:
@@ -101,145 +102,203 @@ async def recent(student_id: str, limit: int = 8) -> list[dict]:
     return [activity_to_dict(row) for row in rows]
 
 
-async def mark_interrupted() -> None:
-    """At startup: jobs that were running when the server stopped won't finish."""
-
-    from sqlalchemy import update
-
-    async with AsyncSessionLocal() as db:
-        await db.execute(
-            update(AgentActivity)
-            .where(AgentActivity.status == "running")
-            .values(status="failed", title="Interrupted by a server restart; ask your counselor to try again", finished_at=datetime.now(timezone.utc))
-        )
-        await db.commit()
-
-
-def _background(coro) -> None:
-    task = asyncio.create_task(coro)
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
-
-
-def is_running(student_id: str, kind: str) -> bool:
-    return (student_id, kind) in _running
-
-
 # Background jobs.
 
-async def _refresh_majors(student_id: str, reason: str) -> bool:
+async def _activity_reason(activity_id: int) -> str:
+    async with AsyncSessionLocal() as db:
+        row = await db.get(AgentActivity, activity_id)
+
+        return row.reason if row else ""
+
+
+async def _refresh_majors(student_id: str, reason: str, activity: int) -> bool:
+    """Re-run the major suggestions. Raises on failure so the queue retries; True when suggestions were updated."""
     from app.services import major_agent
     from app.services.student_service import get_profile_dict
 
     profile = await get_profile_dict(student_id)
 
     if not profile.get("interest_scores"):
+        async with AsyncSessionLocal() as db:
+            row = await db.get(AgentActivity, activity)
+
+            if row is not None:
+                await db.delete(row)  # nothing to do: take back the "running" line
+                await db.commit()
+
         return False
 
-    activity = await log(student_id, "refresh_majors", "Updating your major and minor suggestions", status="running", reason=reason, href="/discover")
-
-    try:
-        result = await major_agent.recommend(student_id)
-        first = (result.get("options") or [{}])[0]
-        await _finish(
-            activity,
-            status="done",
-            title="Updated your major and minor suggestions",
-            detail=f"{first['major']['title']} with a minor in {first['minor']['title']}" if first.get("major") else "",
-        )
-        return True
-    except Exception:
-        logger.exception("Major refresh failed for %s", student_id)
-        await _finish(activity, status="failed", title="Couldn't update your majors just now")
-        return False
+    result = await major_agent.recommend(student_id)
+    first = (result.get("options") or [{}])[0]
+    await _finish(
+        activity,
+        status="done",
+        title="Updated your major and minor suggestions",
+        detail=f"{first['major']['title']} with a minor in {first['minor']['title']}" if first.get("major") else "",
+    )
+    return True
 
 
-async def _refresh_plan(student_id: str, reason: str) -> None:
+_ASKED = 'you asked: "'
+REASON_MAX = 255
+
+
+def clip_reason(reason: str, room: int = REASON_MAX) -> str:
+    """Fit a reason into `room` characters. A quoted request is cut inside the quotes so it still reads `you asked: "..."`."""
+    if len(reason) <= room:
+        return reason
+
+    if reason.startswith(_ASKED) and reason.endswith('"'):
+        return reason[: room - 1].rstrip() + '"' if room > len(_ASKED) + 1 else ""
+
+    return reason[:room]
+
+
+def student_requests(reason: str) -> list[str]:
+    """The student's own words from every `you asked: "..."` part of a (possibly merged) reason."""
+    return [m.strip() for m in re.findall(r'you asked: "(.*?)"(?= and |$)', reason, flags=re.DOTALL) if m.strip()]
+
+
+async def _refresh_plan(student_id: str, reason: str, activity: int) -> None:
+    """Write a new version of My Path (or a first one). Raises on failure so the queue retries."""
     from app.services import plan_service
 
     plans = await plan_service.list_plans(student_id)
     latest = sorted(plans, key=lambda plan: (plan["status"] == "saved", plan["created_at"] or ""), reverse=True)
     current = latest[0] if latest else None
 
-    activity = await log(
-        student_id,
-        "refresh_plan",
-        "Updating My Path" if current else "Building My Path",
-        status="running",
-        reason=reason,
-        href="/plan",
-    )
-
-    try:
-        if current:
-            plan = await plan_service.revise_plan(
-                student_id,
-                current["id"],
-                # A request in the student's words goes straight through ("replace UCF with USF").
-                instruction=(
-                    reason[len('you asked: "'):-1]
-                    if reason.startswith('you asked: "') and reason.endswith('"')
-                    else f"Update the plan because {reason}. Keep what still fits; change what this affects."
-                ),
-                act_on_request=False,
-            )
-            # A plan the student saved stays their working plan: the update is
-            # saved too (checked-off steps carry over; older versions stay in history).
-            if current["status"] == "saved":
-                plan = await plan_service.save_plan(student_id, plan["id"])
-                title = "Updated My Path"
-            else:
-                title = "New version of My Path is ready to review"
+    if current:
+        plan = await plan_service.revise_plan(
+            student_id,
+            current["id"],
+            # A request in the student's words goes straight through ("replace UCF with USF").
+            instruction=(
+                " ".join(requests)
+                if (requests := student_requests(reason))
+                else f"Update the plan because {reason}. Keep what still fits; change what this affects."
+            ),
+            act_on_request=False,
+        )
+        # A plan the student saved stays their working plan: the update is
+        # saved too (checked-off steps carry over; older versions stay in history).
+        if current["status"] == "saved":
+            plan = await plan_service.save_plan(student_id, plan["id"])
+            title = "Updated My Path"
         else:
-            from app.services.student_service import get_profile_dict
+            title = "New version of My Path is ready to review"
+    else:
+        from app.services.student_service import get_profile_dict
 
-            profile = await get_profile_dict(student_id)
-            plan = await plan_service.generate_plan(student_id, career_goal=profile.get("career_aspiration", ""))
-            title = "Your first My Path is ready to review"
+        profile = await get_profile_dict(student_id)
+        plan = await plan_service.generate_plan(student_id, career_goal=profile.get("career_aspiration", ""))
+        title = "Your first My Path is ready to review"
 
-        steps = "; ".join(step["title"] for step in (plan.get("content") or {}).get("next_steps", [])[:3])
-        await _finish(activity, status="done", title=title, detail=steps, href=f"/plan/{plan['id']}")
-    except Exception:
-        logger.exception("Plan refresh failed for %s", student_id)
-        await _finish(activity, status="failed", title="Couldn't update My Path just now")
+    steps = "; ".join(step["title"] for step in (plan.get("content") or {}).get("next_steps", [])[:3])
+    await _finish(activity, status="done", title=title, detail=steps, href=f"/plan/{plan['id']}")
 
 
-async def _run(student_id: str, kind: str, reason: str, job) -> None:
-    key = (student_id, kind)
-    _running[key] = []
+async def run_job(job: job_queue.Job) -> None:
+    """Run one refresh_majors / refresh_plan job (called by the worker). Raises so the queue can retry; on the last
+    try the activity line says it failed. A job whose activity was removed has nothing left to do."""
+    from app.core.llm import background_priority
+
+    student_id = job.student_id
+    activity = (job.payload or {}).get("activity_id")
+
+    if not student_id or not activity:
+        raise ValueError(f"bad {job.kind} job")
+
+    reason = await _activity_reason(activity)
 
     try:
-        await job(student_id, reason)
+        with background_priority():
+            if job.kind == "refresh_majors":
+                refreshed = await _refresh_majors(student_id, reason, activity)
 
-        # Triggers that arrived meanwhile get one more pass.
-        extra = _running.get(key) or []
+                # The plan follows the new majors, when there is one to update.
+                if refreshed and await _has_plan(student_id):
+                    await queue(student_id, "refresh_plan", reason or "your majors changed")
+            elif job.kind == "refresh_plan":
+                await _refresh_plan(student_id, reason, activity)
+            else:
+                raise ValueError(f"unknown job kind {job.kind}")
+    except Exception as exc:
+        logger.warning("%s job failed: job=%s attempt=%d error=%s", job.kind, job.id, job.attempts, type(exc).__name__)
 
-        if extra:
-            _running[key] = []
-            await job(student_id, " and ".join(dict.fromkeys(extra)))
-    finally:
-        _running.pop(key, None)
+        if job.attempts >= job.max_attempts:
+            await _finish(
+                activity,
+                status="failed",
+                title="Couldn't update your majors just now" if job.kind == "refresh_majors" else "Couldn't update My Path just now",
+            )
+
+        raise
 
 
-def queue(student_id: str, kind: str, reason: str) -> str:
-    """Start a background job, or fold the reason into the one running. Returns "started" or "merged"."""
+_TITLES = {"refresh_majors": "Updating your major and minor suggestions", "refresh_plan": "Updating My Path"}
+_HREFS = {"refresh_majors": "/discover", "refresh_plan": "/plan"}
 
-    key = (student_id, kind)
 
-    if key in _running:
-        _running[key].append(reason)
-        return "merged"
+async def queue(student_id: str, kind: str, reason: str) -> str:
+    """Queue a background job, or add the reason to the one already waiting. Returns "started", "merged", or "not_queued" (the waiting job kept being claimed; nothing was queued)."""
 
-    # A majors refresh is about to update the plan anyway: ride along with it.
-    if kind == "refresh_plan" and (student_id, "refresh_majors") in _running:
-        _after_majors.setdefault(student_id, []).append(reason)
-        return "merged"
+    title = _TITLES[kind]
 
-    job = {"refresh_majors": _refresh_majors, "refresh_plan": _refresh_plan}[kind]
-    _running[key] = []  # mark before the task starts, so a second trigger merges
-    _background(_run(student_id, kind, reason, job))
+    if kind == "refresh_plan" and not await _has_plan(student_id):
+        title = "Building My Path"
 
-    return "started"
+    outcome = "not_queued"
+
+    for _ in range(2):
+        async with AsyncSessionLocal() as db, db.begin():
+            row = AgentActivity(
+                student_id=student_id,
+                kind=kind,
+                status="running",
+                title=title,
+                reason=clip_reason(reason),
+                detail="",
+                href=_HREFS[kind],
+                created_at=datetime.now(timezone.utc),
+            )
+            db.add(row)
+            await db.flush()
+
+            if await job_queue.enqueue(db, kind, student_id, {"activity_id": row.id}):
+                outcome = "started"
+                break
+
+            # One is already waiting: fold this reason into it and drop the duplicate line.
+            await db.delete(row)
+            waiting = (
+                await db.execute(
+                    text("SELECT (payload->>'activity_id')::bigint FROM jobs WHERE kind = :k AND student_id = :s AND status = 'queued'"),
+                    {"k": kind, "s": student_id},
+                )
+            ).scalar()
+
+            if waiting is None:
+                continue  # it was claimed between our insert and this look: try once more as a fresh job
+
+            existing = await db.get(AgentActivity, waiting)
+
+            if existing is not None and reason and reason not in existing.reason:
+                room = REASON_MAX - len(existing.reason) - len(" and ")
+                extra = clip_reason(reason, room) if room > 0 else ""
+
+                if extra:
+                    existing.reason = f"{existing.reason} and {extra}"
+
+            outcome = "merged"
+            break
+
+    if outcome == "not_queued":
+        logger.warning("%s job could not be queued for a student: the waiting job was claimed twice in a row", kind)
+
+    if outcome == "started":
+        job_queue.wake()
+
+    return outcome
 
 
 async def _has_plan(student_id: str) -> bool:
@@ -261,24 +320,8 @@ async def on_record_change(student_id: str, changed: set[str], reason: str) -> l
         from app.services.student_service import get_profile_dict
 
         if (await get_profile_dict(student_id)).get("interest_scores"):
-
-            async def majors_then_plan(sid: str, why: str) -> None:
-                refreshed = await _refresh_majors(sid, why)
-                waiting = _after_majors.pop(sid, [])
-
-                # The plan follows the new majors, when there is one to update.
-                if (refreshed and await _has_plan(sid)) or waiting:
-                    _running.pop((sid, "refresh_majors"), None)
-                    queue(sid, "refresh_plan", " and ".join(dict.fromkeys([why, *waiting])))
-
-            key = (student_id, "refresh_majors")
-
-            if key in _running:
-                _running[key].append(reason)
-            else:
-                _running[key] = []
-                _background(_run(student_id, "refresh_majors", reason, majors_then_plan))
-
+            # The majors job queues the plan refresh itself when it finishes (see run_job).
+            await queue(student_id, "refresh_majors", reason)
             started.append("updating your major and minor suggestions")
 
             if await _has_plan(student_id):
@@ -290,7 +333,7 @@ async def on_record_change(student_id: str, changed: set[str], reason: str) -> l
 
     # A new goal with no plan yet gets a first plan.
     if has_plan or "goal" in changed:
-        queue(student_id, "refresh_plan", reason)
+        await queue(student_id, "refresh_plan", reason)
         started.append("updating My Path" if has_plan else "building your first My Path")
 
     return started

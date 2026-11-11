@@ -1,7 +1,7 @@
 # Candidate profile; served by infra/run-vllm.sh mistral-small-3.2-24b
 name: mistral-small-3.2-24b
 hf_id: mistralai/Mistral-Small-3.2-24B-Instruct-2506
-vllm_image: vllm/vllm-openai:latest   # card requires vLLM >= 0.9.1 (mistral_common >= 1.6.2); pinning is the person's deep-dive item
+vllm_image: vllm/vllm-openai:v0.28.0   # pinned (infra/BASELINE.md records 0.28.0)
 served_name: cie-vl
 quantization: fp8                     # UNVERIFIED (guess): vLLM on-the-fly FP8 of the bf16 weights; may not fit during load (bf16 is ~55 GB). The RedHatAI FP8 build could not be confirmed (HF returned 401).
 max_model_len: 16384

@@ -86,7 +86,7 @@ def reachable(url: str) -> bool:
 def child_env(env: dict) -> dict:
     owner, app = urls(env)
     return {**os.environ, "CIE_TEST_OWNER_URL": owner, "CIE_TEST_APP_URL": app, "CIE_DATABASE_URL": app,
-            "CIE_AUTH_BRIDGE_SECRET": os.environ.get("CIE_AUTH_BRIDGE_SECRET", "dev-only"),
+            "CIE_AUTH_BRIDGE_SECRET": os.environ.get("CIE_AUTH_BRIDGE_SECRET", "dev-bridge-secret-local-only-0123456789abcdef"),
             "CIE_EMBEDDING_DIM": env.get("CIE_EMBEDDING_DIM", "384")}
 
 

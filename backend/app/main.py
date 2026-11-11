@@ -9,7 +9,9 @@ from pydantic import BaseModel
 
 from app.api.staff_routes import router as staff_router
 from app.api.student_routes import router as student_router
-from app.core.config import get_allowed_origins
+from app.core.config import check_bridge_secret, get_allowed_origins
+from app.core.observability import RequestIdMiddleware, configure_logging, init_sentry
+from app.core.observability import router as observability_router
 from app.core.security import require_auth_bridge
 from app.services import account_service
 from app.services.auth_service import bootstrap_google_identity
@@ -19,7 +21,6 @@ from app.memory import service as memory_service
 from app.memory import worker as memory_worker
 from app.memory.embedding import get_embedder
 from app.services.counselor_service import SYSTEM_PROMPT
-from app.services import agent
 from app.services.document_service import resume_interrupted
 from app.services.llm_service import check_llm
 from app.services.password_auth_service import (
@@ -30,10 +31,8 @@ from app.services.password_auth_service import (
 )
 
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+configure_logging()
+init_sentry()
 
 
 class GoogleAuthBootstrapRequest(BaseModel):
@@ -79,6 +78,8 @@ class VerifyEmailRequest(BaseModel):
     token: str
 
 
+check_bridge_secret()
+
 allowed_origins = get_allowed_origins()
 
 if not allowed_origins:
@@ -97,8 +98,6 @@ async def _warm_embedder() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Background counselor jobs don't survive a restart; say so on Home.
-    await agent.mark_interrupted()
     # Keep a reference so the task isn't garbage-collected mid-run.
     resume = asyncio.create_task(resume_interrupted())
     # Wake the model and cache the fixed system prompt in the background,
@@ -107,9 +106,12 @@ async def lifespan(_app: FastAPI):
     # Memory: the embedding worker (a durable queue, one student per job), and the model
     # loaded in the background so the first chat turn does not wait for it.
     background = []
-    if memory_service.enabled() and os.getenv("CIE_WORKER", "1") != "0":
-        background.append(memory_worker.start(AsyncSessionLocal))
-        background.append(asyncio.create_task(_warm_embedder()))
+    if os.getenv("CIE_WORKER", "1") != "0":
+        # Durable jobs: plan and major refreshes always, embedding when memory is on.
+        background.append(memory_worker.start(AsyncSessionLocal, memory=memory_service.enabled()))
+
+        if memory_service.enabled():
+            background.append(asyncio.create_task(_warm_embedder()))
     yield
     resume.cancel()
     warm.cancel()
@@ -145,6 +147,10 @@ app.add_middleware(
 )
 
 
+# Added last so it wraps everything: every response and every log line carries the request id.
+app.add_middleware(RequestIdMiddleware)
+
+app.include_router(observability_router)  # /metrics and /ready, outside /api/v1 so the student proxy never reaches them
 app.include_router(student_router)
 app.include_router(staff_router)
 

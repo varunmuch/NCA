@@ -66,3 +66,26 @@ def get_allowed_origins() -> list[str]:
     ]
 
     return origins
+
+
+_PLACEHOLDER_SECRETS = {"change-me", "changeme", "secret", "placeholder", "test", "example", "dev-only", "password"}
+MIN_SECRET_LENGTH = 32
+
+
+def check_bridge_secret(value: str | None = None) -> None:
+    """Refuse to start with a missing, short or placeholder bridge secret. Names the variable, never prints the value."""
+
+    name = "CIE_AUTH_BRIDGE_SECRET"
+    secret = os.getenv(name, "") if value is None else value
+    cleaned = secret.strip().lower()
+
+    if (
+        not cleaned
+        or len(secret.strip()) < MIN_SECRET_LENGTH
+        or cleaned in _PLACEHOLDER_SECRETS
+        or len(set(cleaned)) == 1
+    ):
+        raise RuntimeError(
+            f"{name} is missing, too short (need at least {MIN_SECRET_LENGTH} characters) or a placeholder. "
+            "Set a long random value, for example from: python3 -c 'import secrets; print(secrets.token_urlsafe(48))'"
+        )

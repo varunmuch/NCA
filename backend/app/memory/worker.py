@@ -18,13 +18,15 @@ Run inside the app (lifespan) or on its own:  python -m scripts.run_worker [--on
 
 import asyncio
 import logging
+import os
 from collections.abc import Callable
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.memory import store
 from app.memory.embedding import Embedder, get_embedder
-from app.services import job_queue
+from app.services import agent, job_queue, rate_limit
 
 log = logging.getLogger(__name__)
 
@@ -79,9 +81,37 @@ async def sweep_all(factory) -> int:
     return removed
 
 
+MEMORY_KINDS = [KIND, SWEEP_KIND]
+HEARTBEAT_SECONDS = 60
+
+
+async def _heartbeat(queue, job: job_queue.Job) -> None:
+    """Keep the job's lease fresh while it runs, so only a worker that died loses it."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+
+        try:
+            await queue.touch(job)
+        except asyncio.CancelledError:
+            raise
+        except (OSError, SQLAlchemyError) as exc:  # a missed beat must not kill the job
+            log.warning("job heartbeat failed: job=%s error=%s", job.id, type(exc).__name__)
+
+
 async def run_job(job: job_queue.Job, factory, embedder_factory: Callable[[], Embedder] = get_embedder) -> int:
+    if job.kind in agent.KINDS:  # plan and major refreshes share this queue
+        await agent.run_job(job)
+        return 0
+
     if job.kind == SWEEP_KIND:
-        return await sweep_all(factory)
+        removed = await sweep_all(factory)
+
+        try:  # old rate-limit counters go with the daily sweep; their failure must not fail memory retention
+            await rate_limit.sweep_old(factory)
+        except Exception as exc:
+            log.warning("rate-limit counter sweep failed: error=%s", type(exc).__name__)
+
+        return removed
 
     if job.kind != KIND or not job.student_id:
         raise ValueError(f"unknown job kind {job.kind}")
@@ -95,12 +125,14 @@ async def run_job(job: job_queue.Job, factory, embedder_factory: Callable[[], Em
     return count
 
 
-async def run_once(queue, factory, embedder_factory: Callable[[], Embedder] = get_embedder) -> bool:
+async def run_once(queue, factory, embedder_factory: Callable[[], Embedder] = get_embedder, kinds: list[str] | None = None) -> bool:
     """Claim and run one job. Returns False when there was nothing to do. Never raises."""
-    job = await queue.claim([KIND, SWEEP_KIND])
+    job = await queue.claim(kinds or MEMORY_KINDS)
 
     if job is None:
         return False
+
+    beat = asyncio.create_task(_heartbeat(queue, job)) if hasattr(queue, "touch") else None
 
     try:
         count = await run_job(job, factory, embedder_factory)
@@ -124,27 +156,31 @@ async def run_once(queue, factory, embedder_factory: Callable[[], Embedder] = ge
                 raise
             except Exception as again:
                 log.warning("memory sweep reschedule failed: error=%s", type(again).__name__)
+    finally:
+        if beat is not None:
+            beat.cancel()
 
     return True
 
 
 async def run_forever(queue, factory, stop: asyncio.Event | None = None, *, idle_seconds: float = IDLE_POLL_SECONDS,
-                      embedder_factory: Callable[[], Embedder] = get_embedder) -> None:
-    """Poll the queue until stopped. A DB outage pauses the loop; it does not end it."""
+                      embedder_factory: Callable[[], Embedder] = get_embedder, kinds: list[str] | None = None) -> None:
+    """Poll the queue until stopped. A DB outage pauses the loop; it does not end it. `kinds` defaults to memory jobs."""
     wake = asyncio.Event()
     job_queue.register_waker(wake)
 
-    try:  # make sure the daily retention sweep exists (a first one runs shortly after start)
-        await queue.schedule(SWEEP_KIND, 60)
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:
-        log.warning("memory sweep could not be scheduled: error=%s", type(exc).__name__)
+    if kinds is None:
+        try:  # make sure the daily retention sweep exists (a first one runs shortly after start)
+            await queue.schedule(SWEEP_KIND, 60)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("memory sweep could not be scheduled: error=%s", type(exc).__name__)
 
     try:
         while stop is None or not stop.is_set():
             try:
-                busy = await run_once(queue, factory, embedder_factory)
+                busy = await run_once(queue, factory, embedder_factory, kinds)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -164,6 +200,21 @@ async def run_forever(queue, factory, stop: asyncio.Event | None = None, *, idle
         job_queue.unregister_waker(wake)
 
 
-def start(factory) -> asyncio.Task:
-    """Start the worker as a background task of the running app (lifespan)."""
-    return asyncio.create_task(run_forever(job_queue.JobQueue(factory), factory), name="memory-worker")
+def start(factory, *, memory: bool = True, agent_workers: int | None = None) -> asyncio.Task:
+    """Start the workers as one background task of the running app (lifespan): one loop for memory jobs (if memory is
+    on) and CIE_AGENT_WORKERS loops (default 2) for plan and major refreshes, so a slow plan never delays embedding."""
+    try:
+        count = agent_workers if agent_workers is not None else int(os.getenv("CIE_AGENT_WORKERS", "2"))
+    except ValueError:
+        count = 2
+
+    queue = job_queue.JobQueue(factory)
+    loops = [run_forever(queue, factory, kinds=agent.KINDS) for _ in range(max(1, count))]
+
+    if memory:
+        loops.append(run_forever(queue, factory))
+
+    async def all_loops() -> None:
+        await asyncio.gather(*loops)
+
+    return asyncio.create_task(all_loops(), name="job-workers")

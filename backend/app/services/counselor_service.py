@@ -26,7 +26,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
-from app.core.llm import LLMError, background_completion, chat_json, chat_stream, llm_calls
+from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
 from app.services import agent, career_catalog, career_expansion, college_match, info_needs, grounding, major_agent, record_updates, safety, school_courses, service_hours, student_record
@@ -540,7 +540,7 @@ async def _extras(context: dict, student_message: str, reply: str) -> dict:
             temperature=0.2,
         )
     except LLMError as exc:
-        logger.warning("Counselor extras failed: %s", exc)
+        logger.warning("Counselor extras failed: error=%s", type(exc).__name__)
         return {}
 
 
@@ -722,7 +722,7 @@ async def _carry_out(student_id: str, requests: list[dict], record_changes: list
                 done.append(result or await ask_which(kind, value))
             elif kind == "update_plan":
                 # Folds into a refresh that's already starting, if any.
-                agent.queue(student_id, "refresh_plan", f"you asked: \"{value}\"" if value else "you asked for an update")
+                await agent.queue(student_id, "refresh_plan", f"you asked: \"{value}\"" if value else "you asked for an update")
 
                 if not any("My Path" in item for item in started):
                     started.append("updating My Path")
@@ -944,7 +944,7 @@ async def run_turn_stream(
         except asyncio.TimeoutError:
             context["career_page"] = {"phrase": goals[0]}
         except Exception:
-            logger.exception("Career page for %r failed", goals[0])
+            logger.exception("Career page failed")
             page_task = None
 
         timer.lap("career_page")
@@ -1002,7 +1002,7 @@ async def run_turn_stream(
                 try:
                     context["career_page"] = _page_info(await asyncio.wait_for(asyncio.shield(page_task), timeout=20))
                 except Exception:
-                    logger.warning("Career page for %r wasn't ready in time", goals[0])
+                    logger.warning("Career page wasn't ready in time")
             output = _validate_output(
                 {**extras, "reply": reply},
                 text,
@@ -1033,8 +1033,14 @@ async def run_turn_stream(
             else:
                 _attach_career_page(output, context.get("career_page"))
             timer.lap("validate")
-    except Exception:
-        logger.exception("Counselor turn failed")
+    except Exception as exc:
+        busy = isinstance(exc, LLMBusy)
+
+        if busy:
+            logger.warning("Counselor turn turned away: the model is busy")
+        else:
+            logger.exception("Counselor turn failed")
+
         timer.finish(kind, ok=False)
         yield {
             "event": "error",
@@ -1047,7 +1053,7 @@ async def run_turn_stream(
                 "metadata": {"error": True},
                 "created_at": None,
             },
-            "error": "The counselor couldn't answer just now. Please try again.",
+            "error": BUSY_MESSAGE if busy else "The counselor couldn't answer just now. Please try again.",
         }
         return
 
@@ -1310,7 +1316,7 @@ async def summarize_if_needed(conversation_id: str) -> None:
                 temperature=0,
             )
         except LLMError as exc:
-            logger.warning("Summary failed for %s: %s", conversation_id, exc)
+            logger.warning("Summary failed for %s: error=%s", conversation_id, type(exc).__name__)
             return
 
         conversation.summary = summary.strip()
