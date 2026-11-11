@@ -95,7 +95,7 @@ def test_safety_net_adds_crisis_help_the_reply_left_out():
     assert safety.is_crisis(message)
     assert "988" in safety.missing_help(message, reply) and "911" in safety.missing_help(message, reply)
     # Nothing added when the reply already has it, or the message isn't a crisis.
-    assert safety.missing_help(message, reply + " You can call or text 988.") == ""
+    assert safety.missing_help(message, reply + " You can call or text 988, or text HOME to 741741.") == ""
     assert safety.missing_help("how much do nurses make?", reply) == ""
 
     for text in [

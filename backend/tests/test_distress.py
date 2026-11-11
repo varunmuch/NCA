@@ -62,7 +62,7 @@ def test_missing_help_needs_988_and_a_trusted_adult():
     assert safety.missing_help(msg, "That sounds hard. Take a breath.")  # neither
     assert safety.missing_help(msg, "You can call 988 any time.")  # 988, no adult
     assert safety.missing_help(msg, "Please talk to your school counselor.")  # adult, no 988
-    assert safety.missing_help(msg, "Talk to a parent and call 988.") == ""
+    assert safety.missing_help(msg, "Talk to a parent and call 988, or text HOME to 741741.") == ""
     assert safety.missing_help("I'm stressed about finals", "Hang in there.") == ""
 
 
@@ -154,7 +154,7 @@ def test_988_without_a_trusted_adult_gets_the_note(monkeypatch):
 
 
 def test_complete_care_reply_is_left_alone(monkeypatch):
-    reply = "That sounds so hard. Please tell a parent, and you can call 988."
+    reply = "That sounds so hard. Please tell a parent, and you can call 988 or text HOME to 741741."
     _, saved, _ = _run(monkeypatch, "my dad hits me", reply, {})
     assert saved[-1]["content"] == reply
 

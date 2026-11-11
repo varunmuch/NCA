@@ -31,3 +31,6 @@ backend/.coverage
 
 # agent worktrees (temporary)
 .claude/worktrees/
+
+# backfill resume point (holds student ids)
+backend/.backfill_memory.checkpoint.json

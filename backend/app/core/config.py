@@ -89,3 +89,30 @@ def check_bridge_secret(value: str | None = None) -> None:
             f"{name} is missing, too short (need at least {MIN_SECRET_LENGTH} characters) or a placeholder. "
             "Set a long random value, for example from: python3 -c 'import secrets; print(secrets.token_urlsafe(48))'"
         )
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes", "on") if os.getenv(name) else default
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, "")))
+    except ValueError:
+        return default
+
+
+class Settings:
+    """School-set policy knobs, read from the environment when created.
+
+    Crisis escalation ships OFF. It is turned on only after the school's written escalation
+    policy exists; K and D are set per that policy.
+    """
+
+    def __init__(self) -> None:
+        self.CRISIS_ESCALATION_ENABLED: bool = _env_bool("CRISIS_ESCALATION_ENABLED", False)
+        self.ESCALATION_CARE_TURNS: int = _env_int("ESCALATION_CARE_TURNS", 3)
+        self.ESCALATION_WINDOW_DAYS: int = _env_int("ESCALATION_WINDOW_DAYS", 7)
+
+
+settings = Settings()

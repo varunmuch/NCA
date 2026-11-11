@@ -137,3 +137,80 @@ def test_output_and_logs_never_contain_text(setup, caplog, capsys):
 
     shown = "\n".join(setup.out) + caplog.text + capsys.readouterr().out + (setup.ckpt.read_text() if setup.ckpt.exists() else "")
     assert SECRET not in shown and "private worry" not in shown
+
+
+# ---- crisis-net-v2 condition 12: sensitive flag matches the live path
+
+def test_backfill_flags_care_turns_and_summaries_like_the_live_path(setup, monkeypatch):
+    seen = {"turns": [], "summaries": []}
+
+    async def add_turn(db, sid, conv, first, last, content, at, **kw):
+        seen["turns"].append(kw.get("sensitive"))
+        return 1
+
+    async def add_summary(db, sid, conv, content, at, **kw):
+        seen["summaries"].append((conv, kw.get("sensitive")))
+        return 2
+
+    monkeypatch.setattr(store, "add_turn", add_turn)
+    monkeypatch.setattr(store, "add_summary", add_summary)
+
+    def turn(i, question, conv):
+        return {"conversation_id": conv, "first_id": 10 * i + 1, "last_id": 10 * i + 2, "question": question, "reply": "ok", "at": NOW}
+
+    setup.data.clear()
+    setup.data["a"] = bf.StudentItems(
+        turns=[turn(0, "my dad hits me", "c-care"), turn(1, "what do nurses earn?", "c-care"), turn(2, "what do nurses earn?", "c-plain")],
+        summaries=[{"conversation_id": "c-care", "text": "s", "at": NOW}, {"conversation_id": "c-plain", "text": "s", "at": NOW}],
+    )
+    go(setup)
+
+    assert seen["turns"] == [True, False, False]
+    assert seen["summaries"] == [("c-care", True), ("c-plain", False)]
+
+
+def test_summary_is_flagged_when_an_unanswered_message_needs_care(setup, monkeypatch):
+    seen = []
+
+    async def add_summary(db, sid, conv, content, at, **kw):
+        seen.append(kw.get("sensitive"))
+        return 2
+
+    monkeypatch.setattr(store, "add_summary", add_summary)
+    setup.data.clear()
+    setup.data["a"] = bf.StudentItems(summaries=[{"conversation_id": "c1", "text": "s", "at": NOW, "care": True}])
+    go(setup)
+    assert seen == [True]
+
+
+import os  # noqa: E402
+
+TEST_APP, TEST_OWNER = os.getenv("CIE_TEST_APP_URL"), os.getenv("CIE_TEST_OWNER_URL")
+
+
+@pytest.mark.skipif(not (TEST_APP and TEST_OWNER), reason="needs the migrated dev database")
+def test_rerun_raises_the_flag_on_an_unflagged_chunk_and_never_clears_it():
+    from sqlalchemy import text
+
+    from tests.integration.test_memory_store import world
+
+    async def sensitive_of(app, sid, chunk_id):
+        async with store.student_scope(app, sid) as db:
+            return (await db.execute(text("SELECT sensitive FROM memory_chunks WHERE id = :i"), {"i": chunk_id})).scalar_one()
+
+    async def go_():
+        async with world("a") as (app, owner, w):
+            a = w["a"]
+            async with store.student_scope(app, a["id"]) as db:
+                first = await store.add_turn(db, a["id"], a["conv"], a["msgs"][0], a["msgs"][1], "Student: my dad hits me\nCounselor: ok", NOW)
+            assert await sensitive_of(app, a["id"], first) is False
+
+            async with store.student_scope(app, a["id"]) as db:  # the re-run, now flagged
+                again = await store.add_turn(db, a["id"], a["conv"], a["msgs"][0], a["msgs"][1], "Student: my dad hits me\nCounselor: ok", NOW, sensitive=True)
+            assert again == first and await sensitive_of(app, a["id"], first) is True
+
+            async with store.student_scope(app, a["id"]) as db:  # an unflagged re-run never clears it
+                await store.add_turn(db, a["id"], a["conv"], a["msgs"][0], a["msgs"][1], "Student: my dad hits me\nCounselor: ok", NOW, sensitive=False)
+            assert await sensitive_of(app, a["id"], first) is True
+
+    run(go_())

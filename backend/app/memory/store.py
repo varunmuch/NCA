@@ -118,6 +118,12 @@ async def _insert(db: AsyncSession, student_id: str, source_type: str, content: 
         await _event(db, student_id, row[0], "created", {"source": source_type})
         return row[0]
 
+    if sensitive:
+        # Already indexed (say, by an earlier backfill that didn't know): the flag is only ever raised, never cleared.
+        await db.execute(text("""
+            UPDATE memory_chunks SET sensitive = true
+            WHERE student_id = :s AND source_type = :t AND content_hash = :h AND status = 'active' AND NOT sensitive"""), params)
+
     existing = (await db.execute(text("""
         SELECT id FROM memory_chunks WHERE student_id = :s AND source_type = :t AND content_hash = :h AND status = 'active'"""), params)).first()
     return existing[0] if existing else None

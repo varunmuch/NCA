@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import time
+from datetime import UTC, datetime, timedelta
 from collections.abc import AsyncIterator
 from contextvars import ContextVar
 from pathlib import Path
@@ -29,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, career_expansion, college_match, info_needs, grounding, major_agent, record_updates, safety, school_courses, service_hours, student_record
+from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, grounding, major_agent, record_updates, safety, school_courses, service_hours, student_record
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -38,6 +39,7 @@ from app.services.conversation_service import (
     DEFAULT_TITLE,
     add_message,
     create_conversation,
+    get_messages,
     get_owned_conversation,
     message_as_model_text,
     message_to_dict,
@@ -877,7 +879,20 @@ async def run_turn_stream(
 
     # A student in crisis or distress gets care, not tasks: decided before any
     # side effect so no page opens and no step is added on this turn.
-    care = safety.needs_care(text)
+    # It also reads the student's last few messages together, so distress spread over a
+    # conversation gets care even when the newest message is mild.
+    recent = await _recent_student_texts(conversation.id, text)
+    care = safety.needs_care(text) or safety.needs_care_recent(recent)
+    check_in = False
+
+    if care and not retry:
+        # Counted before the model runs, so a busy model never hides a care turn. Never logs text.
+        try:
+            check_in = await escalation_service.record_care_turn(
+                student_id, crisis=safety.is_crisis(text)  # this message only: an old one never triggers a new notice
+            )
+        except Exception as exc:
+            logger.warning("Escalation bookkeeping failed: %s", type(exc).__name__)
 
     if not retry and action not in MODULE_ACTIONS and not care:
         try:
@@ -973,7 +988,10 @@ async def run_turn_stream(
                     timer.lap("first_token")
 
                 parts.append(piece)
-                yield {"event": "delta", "text": piece}
+
+                # A care reply is held back until method details are stripped, then sent whole.
+                if not care:
+                    yield {"event": "delta", "text": piece}
 
             reply = "".join(parts).strip()
 
@@ -986,9 +1004,18 @@ async def run_turn_stream(
 
             # Safety net: crisis help is added if the model left it out, as
             # the last streamed piece so nothing on screen jumps.
-            addition = safety.missing_help(text, reply)
+            if care:
+                reply = safety.strip_method_details(reply)
 
-            if addition:
+            addition = safety.missing_help(text, reply, care=care)
+
+            if care and check_in:
+                addition += "\n\n" + safety.CHECK_IN_SENTENCE
+
+            if care:
+                reply = (reply + addition).strip()
+                yield {"event": "delta", "text": reply}
+            elif addition:
                 yield {"event": "delta", "text": addition}
                 reply += addition
 
@@ -1039,10 +1066,33 @@ async def run_turn_stream(
 
         if busy:
             logger.warning("Counselor turn turned away: the model is busy")
+        elif care:
+            logger.warning("Counselor care turn failed: %s", type(exc).__name__)  # class only: no text
         else:
             logger.exception("Counselor turn failed")
 
         timer.finish(kind, ok=False)
+
+        if care:
+            # Help is built in code, with no model: never leave a student in crisis with only "try again".
+            help_text = safety.busy_help() + (("\n\n" + safety.CHECK_IN_SENTENCE) if check_in else "")
+            yield {"event": "delta", "text": help_text}
+
+            try:
+                saved = message_to_dict(await add_message(student_id, conversation.id, "assistant", help_text, {"care_help": True}))
+            except Exception as save_exc:
+                logger.warning("Care help wasn't saved: %s", type(save_exc).__name__)
+                saved = {"id": None, "role": "assistant", "content": help_text, "metadata": {"care_help": True}, "created_at": None}
+
+            yield {
+                "event": "error",
+                "conversation_id": conversation.id,
+                "user_message": message_to_dict(user_message),
+                "assistant_message": saved,
+                "error": help_text,
+            }
+            return
+
         yield {
             "event": "error",
             "conversation_id": conversation.id,
@@ -1239,15 +1289,39 @@ async def run_turn(
 
 
 async def _last_message(conversation_id: str) -> Message | None:
-    async with AsyncSessionLocal() as db:
-        return (
-            await db.execute(
-                select(Message)
-                .where(Message.conversation_id == conversation_id)
-                .order_by(Message.id.desc())
-                .limit(1)
-            )
-        ).scalar_one_or_none()
+    """The newest message, not counting the care help saved after a failed care turn (retry answers the question above it)."""
+
+    for message in reversed(await get_messages(conversation_id, limit=10)):
+        if message.role == "assistant" and (message.metadata_json or {}).get("care_help"):
+            continue
+
+        return message
+
+    return None
+
+
+async def _recent_student_texts(conversation_id: str, text: str) -> list[str]:
+    """The student's own last few messages in this conversation within the last hour, newest last (text is the newest)."""
+
+    cutoff = datetime.now(UTC) - timedelta(minutes=safety.RECENT_MINUTES)
+
+    try:
+        messages = await get_messages(conversation_id, limit=30)
+    except Exception as exc:
+        logger.warning("Recent messages unavailable for the care check: %s", type(exc).__name__)
+        return [text]
+
+    texts = [
+        message.content
+        for message in messages
+        if message.role == "user"
+        and (message.created_at is None or (message.created_at if message.created_at.tzinfo else message.created_at.replace(tzinfo=UTC)) >= cutoff)
+    ]
+
+    if not texts or texts[-1] != text:
+        texts.append(text)
+
+    return texts[-safety.RECENT_MESSAGES:]
 
 
 # --------------------------------------------------------------- summaries

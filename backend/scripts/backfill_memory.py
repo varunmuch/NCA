@@ -32,7 +32,7 @@ from sqlalchemy import select
 
 from app.memory import service as memory_service
 from app.memory import store
-from app.services import job_queue
+from app.services import job_queue, safety
 
 log = logging.getLogger("backfill_memory")
 CHECKPOINT = BACKEND / ".backfill_memory.checkpoint.json"
@@ -88,7 +88,8 @@ async def load_student_items(db, student_id: str) -> StudentItems:
                                 "question": user.content, "reply": reply.content, "at": _aware(reply.created_at)})
 
         if (conversation.summary or "").strip():
-            items.summaries.append({"conversation_id": conversation.id, "text": conversation.summary, "at": _aware(conversation.updated_at)})
+            care = any(safety.needs_care(m.content or "") for m in messages if m.role == "user")
+            items.summaries.append({"conversation_id": conversation.id, "text": conversation.summary, "at": _aware(conversation.updated_at), "care": care})
 
     facts = (await db.scalars(select(StudentFact).where(
         StudentFact.student_id == student_id, StudentFact.status == "confirmed").order_by(StudentFact.id))).all()
@@ -132,6 +133,8 @@ async def backfill_student(factory, student_id: str, *, dry_run: bool) -> dict:
         days = await memory_service._retention_days(db, student_id)
         cutoff = datetime.now(UTC) - timedelta(days=days) if days else None
         wrote = False
+        # Same flags as the live path (index_turn sensitive=care, index_summary sensitive=hard).
+        care_conversations = {t["conversation_id"] for t in items.turns if safety.needs_care(t["question"] or "")}
 
         for turn in items.turns:
             if cutoff and turn["at"] < cutoff:
@@ -141,12 +144,14 @@ async def backfill_student(factory, student_id: str, *, dry_run: bool) -> dict:
             counts["turns"] += 1
             if not dry_run:
                 wrote |= await store.add_turn(db, student_id, turn["conversation_id"], turn["first_id"], turn["last_id"],
-                                              memory_service.turn_text(turn["question"], turn["reply"]), turn["at"]) is not None
+                                              memory_service.turn_text(turn["question"], turn["reply"]), turn["at"],
+                                              sensitive=safety.needs_care(turn["question"] or "")) is not None
 
         for summary in items.summaries:
             counts["summaries"] += 1
             if not dry_run:
-                wrote |= await store.add_summary(db, student_id, summary["conversation_id"], summary["text"], summary["at"]) is not None
+                wrote |= await store.add_summary(db, student_id, summary["conversation_id"], summary["text"], summary["at"],
+                                                 sensitive=bool(summary.get("care")) or summary["conversation_id"] in care_conversations) is not None
 
         for fact in items.facts:
             counts["facts"] += 1

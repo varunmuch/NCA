@@ -290,7 +290,12 @@ def test_forget_paths_do_not_depend_on_the_sensitive_flag():
 
 def test_no_staff_route_or_view_reveals_sensitive_markers(staff_view):
     paths = [r.path for r in staff_routes.router.routes]
-    assert paths == ["/api/v1/staff/students", "/api/v1/staff/students/{student_id}"]
+    assert paths == [
+        "/api/v1/staff/students",
+        "/api/v1/staff/students/{student_id}",
+        "/api/v1/staff/check-ins",  # fixed text, name and id only (crisis-net-v2)
+        "/api/v1/staff/check-ins/{notice_id}/acknowledge",
+    ]
 
     run(sharing.set_sharing("s1", True))
     body = json.dumps(staff_view(), default=str).lower()
