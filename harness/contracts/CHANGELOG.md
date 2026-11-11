@@ -17,3 +17,6 @@ Approved by the person: "1-4: summaries, storage, special categories, no crisis 
 
 ## 2026-11-11 crisis-net-v2
 - add (new contract), conditions 1-8: multi-turn risk (N=5, W=60 min), indirect-intent and lethal-means patterns, no method details, Crisis Text Line 741741 in SAFETY_NOTE, threshold escalation (K=3 care turns in D=7 days or any crisis-pattern turn, once per episode, in-app, no content), student told at escalation, content-free logging and storage, add-only evals with crisis_ok = 1.0 and no_false_alarm not worse. Reason: person chose create crisis-net-v2 "Yes, with 741741" and said "Staff never knows initially - but if a student reaches a threshold of distress it will be notified".
+
+## 2026-11-11 crisis-busy-help
+- add (new contract), conditions 1-5: on a care turn, busy/timeout/error gives a code-built reply with SAFETY_NOTE (988, trusted adult) plus Crisis Text Line 741741 (not duplicated once crisis-net-v2 adds it); streamed, saved, retry still works; same on non-streaming and module-action paths; non-care turns keep today's messages; no weakening of safety.py, SAFETY_NOTE or grounding, no text in logs. Reason: the person answered "Yes, fix it (Recommended)" to the option "on a crisis or distress turn, any busy or error reply always includes 988, Crisis Text Line and a trusted adult."

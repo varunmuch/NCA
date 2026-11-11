@@ -56,11 +56,13 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-# One GPU: at most this many model calls at once, across live replies and background jobs.
-# Background work gets fewer slots (half, at least one) so it can never starve a live reply.
-LLM_CONCURRENCY = _int_env("CIE_LLM_CONCURRENCY", 4)
-LLM_BACKGROUND_SLOTS = max(1, LLM_CONCURRENCY // 2)
-LLM_QUEUE_MAX = _int_env("CIE_LLM_QUEUE_MAX", 32)  # callers allowed to wait; more are turned away at once
+# Development default: high enough that every live reply goes straight to vLLM, which batches
+# them itself. The gate stays so live replies always beat background jobs. Background work is
+# capped low because the A100 holds only ~3 full-length requests in GPU memory (vLLM reports a
+# 50k-token KV cache), and vLLM pauses the newest request first when memory runs out.
+LLM_CONCURRENCY = _int_env("CIE_LLM_CONCURRENCY", 16)
+LLM_BACKGROUND_SLOTS = max(1, min(_int_env("CIE_LLM_BACKGROUND_SLOTS", 2), LLM_CONCURRENCY // 2))
+LLM_QUEUE_MAX = _int_env("CIE_LLM_QUEUE_MAX", 64)  # callers allowed to wait; more are turned away at once
 LLM_WAIT_SECONDS = _int_env("CIE_LLM_WAIT_SECONDS", 20)  # a live reply waits this long for a slot
 LLM_BACKGROUND_WAIT_SECONDS = _int_env("CIE_LLM_BACKGROUND_WAIT_SECONDS", 300)
 
