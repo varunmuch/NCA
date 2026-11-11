@@ -1,3 +1,5 @@
+Superseded by crisis-net-v2 on 2026-11-11; do not build separately.
+
 # Contract: crisis-busy-help
 
 Goal: a student whose crisis or distress message hits a busy, timed-out or failed model call still gets 988, Crisis Text Line and a trusted adult right away, instead of only "try again in a minute".
