@@ -17,6 +17,7 @@ import logging
 import re
 import statistics
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 
@@ -154,22 +155,39 @@ GRADE_CHARS = "ABCDFPNWI+-"
 
 
 def _without_lines(crop):
-    """Paint over long horizontal and vertical rules (table borders)."""
+    """
+    Paint over table rules, keeping letters. Works on connected marks: a mark
+    that is long and thin (a rule) is removed; a letter stem that is joined to
+    its bowls is part of a wider mark and is kept.
+    """
 
     import cv2
     import numpy as np
     from PIL import Image
 
     gray = np.asarray(crop, dtype=np.uint8).copy()
+    height, width = gray.shape
     dark = (gray < 140).astype(np.uint8)
-    height, width = dark.shape
-    mask = np.zeros_like(dark)
+    wipe = np.zeros_like(dark)
 
-    for size in ((max(int(width * 0.6), 3), 1), (1, max(int(height * 0.6), 3))):
-        mask |= cv2.morphologyEx(dark, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, size))
+    # Rules run edge to edge; a letter stem never does, so a kernel almost as
+    # long as the crop finds rules even where they join into a cross.
+    for size in ((max(int(width * 0.9), 3), 1), (1, max(int(height * 0.9), 3))):
+        wipe |= cv2.morphologyEx(dark, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, size))
 
-    mask = cv2.dilate(mask, np.ones((5, 5), np.uint8))
-    gray[mask > 0] = 255
+    wipe = cv2.dilate(wipe, np.ones((5, 5), np.uint8))
+    gray[wipe > 0] = 255
+    dark = (gray < 140).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
+
+    for index in range(1, count):
+        w, h = stats[index, cv2.CC_STAT_WIDTH], stats[index, cv2.CC_STAT_HEIGHT]
+        tall_rule = h >= height * 0.8 and w <= max(6, h * 0.25)
+        long_rule = w >= width * 0.8 and h <= max(6, w * 0.25)
+
+        if tall_rule or long_rule:
+            mask = cv2.dilate((labels == index).astype(np.uint8), np.ones((5, 5), np.uint8))
+            gray[mask > 0] = 255
 
     return Image.fromarray(gray)
 
@@ -195,31 +213,46 @@ def _reread_grade(image, bbox, scale: float) -> tuple[str, float] | None:
     if box[2] - box[0] < 4 or box[3] - box[1] < 4:
         return None
 
-    crop = _without_lines(ImageOps.autocontrast(image.convert("L").crop(box)))
-    crop = crop.resize((crop.width * 4, crop.height * 4), Image.LANCZOS)
-    crop = ImageOps.expand(crop, border=40, fill=255)
-    limited = _best_word(_tsv(crop, psm="7", whitelist=GRADE_CHARS))
-    free = _best_word(_tsv(crop, psm="7"))
+    base = _without_lines(ImageOps.autocontrast(image.convert("L").crop(box)))
     valid = re.compile(r"^(?:[A-D][+-]?|F|P|NP|CR|NC|I|W|WP)$")
+    reads: list[tuple[str, float]] = []
 
-    def clean(read):
-        return (re.sub(r"[^A-Za-z+-]", "", read[0]), read[1]) if read else None
+    # Several independent reads (two enlargements, line and word modes, with
+    # and without a character limit); the answer is the one most agree on.
+    for factor in (4, 6):
+        crop = base.resize((base.width * factor, base.height * factor), Image.LANCZOS)
+        crop = ImageOps.expand(crop, border=40, fill=255)
 
-    limited, free = clean(limited), clean(free)
-    reads = [r for r in (limited, free) if r and valid.match(r[0])]
+        for psm, whitelist in (("7", GRADE_CHARS), ("8", GRADE_CHARS), ("7", "")):
+            word = _best_word(_tsv(crop, psm=psm, whitelist=whitelist))
+
+            if word:
+                text = re.sub(r"[^A-Za-z+-]", "", word[0])
+
+                if text:
+                    reads.append((text, word[1]))
 
     if not reads:
+        return None
+
+    good = [r for r in reads if valid.match(r[0])]
+
+    if not good:
         # Something is there but it is not a grade: keep it, low confidence.
-        odd = limited or free
-        return (odd[0], min(odd[1], 0.3)) if odd and odd[0] else None
+        return reads[0][0], min(reads[0][1], 0.3)
 
-    text, conf = max(reads, key=lambda r: r[1])
+    votes: dict[str, list[float]] = {}
 
-    # The two reads must agree. A bare letter next to a read with a stray
-    # mark ("A" and "Ax") usually means a faint "+" or "-" was lost.
-    for other in (limited, free):
-        if other and other[0] != text:
-            conf = min(conf, 0.5)
+    for text, conf in good:
+        votes.setdefault(text, []).append(conf)
+
+    text = max(votes, key=lambda t: (len(votes[t]), max(votes[t])))
+    conf = max(votes[text])
+
+    # Any disagreement (another grade, or a stray mark next to it, such as
+    # "A" and "Ax" when a faint "+" was lost) means a person should check.
+    if len(good) != len(reads) or len(votes) > 1 or len(votes[text]) < len(reads):
+        conf = min(conf, 0.5)
 
     return text, conf
 
@@ -329,6 +362,10 @@ def _cell_text(words, bbox, scale: float) -> str:
 
 
 def _clean_cell(text: str) -> str:
+    """Remove table-border pipes; a pipe after a word is the letter I (kept as "l" so it is repaired and flagged)."""
+
+    text = re.sub(r"(?<=\w)\s*\|+\s*$", " l", text.strip())
+
     return " ".join(text.replace("|", " ").split())
 
 
@@ -349,13 +386,80 @@ def _grade_column(table) -> int | None:
     return max(counts, key=counts.get) if counts else None
 
 
+def _top_left(bbox, page_height: float):
+    if bbox is not None and bbox.coord_origin.name != "TOPLEFT":
+        return bbox.to_top_left_origin(page_height=page_height)
+
+    return bbox
+
+
+def _grade_span(table, grade_col: int, page_height: float) -> tuple[float, float] | None:
+    """Left and right edge of the grade column: the heading's width, else the typical grade cell."""
+
+    heading, singles = None, []
+
+    for cell in table.data.table_cells:
+        if cell.start_col_offset_idx != grade_col or cell.bbox is None:
+            continue
+
+        bbox = _top_left(cell.bbox, page_height)
+
+        if _clean_cell(cell.text or "").lower() == "grade":
+            heading = bbox
+        elif cell.end_row_offset_idx - cell.start_row_offset_idx <= 1:
+            singles.append(bbox)
+
+    if heading is not None:
+        return heading.l, heading.r
+
+    if singles:
+        return statistics.median(b.l for b in singles), statistics.median(b.r for b in singles)
+
+    return None
+
+
+def _grade_for_row(image, words, bbox, scale: float, first: str, first_conf: float | None):
+    """Settle one grade cell from its first read and the cropped re-reads."""
+
+    again = _reread_grade(image, bbox, scale)
+
+    if again is None and not first:
+        # The crop read nothing: use what the whole-page read saw here.
+        seen = _cell_text(words, bbox, scale)
+        again = (seen, 0.4) if seen else None
+
+    if again is None:
+        return first, first_conf
+
+    new_text, new_conf = again
+    first_ok = bool(re.match(r"^(?:[A-D][+-]?|F|P|NP|CR|NC|I|W|WP)$", first))
+
+    # Keep a confident first read; the re-read only fills in or fixes a weaker one.
+    if not first_ok or first_conf is None or new_conf > first_conf:
+        return new_text, new_conf
+
+    if new_text != first:
+        return first, min(first_conf, 0.5)
+
+    return first, first_conf
+
+
 def _table_rows(table, words, scale: float, page_height: float, image=None) -> list[list[Cell]]:
+    """
+    Rows of cells. Docling's grade cells are unreliable on scans without
+    ruled lines (they come back merged or missing), so each grade is re-read
+    from a crop built from the course cell's row and the grade column's span.
+    """
+
     rows = []
     grade_col = _grade_column(table) if image is not None else None
+    span = _grade_span(table, grade_col, page_height) if grade_col is not None else None
 
     for grid_row in table.data.grid:
         seen = set()
         cells = []
+        course_box = None
+        have_grade = False
 
         for cell in grid_row:
             key = (cell.start_col_offset_idx, cell.end_col_offset_idx, cell.start_row_offset_idx)
@@ -365,47 +469,90 @@ def _table_rows(table, words, scale: float, page_height: float, image=None) -> l
 
             seen.add(key)
             text = _clean_cell(cell.text or "")
-            bbox = cell.bbox
-            confidence = None
+            bbox = _top_left(cell.bbox, page_height)
+            confidence = _cell_confidence(words, bbox, scale) if bbox is not None else None
 
-            if bbox is not None:
-                if bbox.coord_origin.name != "TOPLEFT":
-                    bbox = bbox.to_top_left_origin(page_height=page_height)
-                confidence = _cell_confidence(words, bbox, scale)
+            if cell.start_col_offset_idx == 0 and bbox is not None and course_box is None:
+                course_box = bbox
 
-            if (
-                grade_col is not None
-                and bbox is not None
-                and cell.start_col_offset_idx == grade_col
-                and text.lower() != "grade"
-            ):
-                again = _reread_grade(image, bbox, scale)
+            if grade_col is not None and cell.start_col_offset_idx == grade_col and text.lower() != "grade":
+                have_grade = True
 
-                if again is None and not text:
-                    # The crop read nothing: use what the whole-page read saw here.
-                    seen = _cell_text(words, bbox, scale)
-                    again = (seen, 0.4) if seen else None
+                if cell.end_row_offset_idx - cell.start_row_offset_idx > 1:
+                    text, confidence = "", None  # a merged cell holds several rows: not this row's grade
 
-                if again is not None:
-                    new_text, new_conf = again
-                    first_ok = bool(re.match(r"^(?:[A-D][+-]?|F|P|NP|CR|NC|I|W|WP)$", text))
+                text, confidence = _row_grade(
+                    image, words, grade_col, span, course_box, bbox, scale, text, confidence, page_height
+                )
 
-                    # Keep a confident first read; the re-read only fills in or fixes a weaker one.
-                    if not first_ok or confidence is None or new_conf > confidence:
-                        text = new_text
-                        confidence = new_conf
-                    elif new_text != text:
-                        confidence = min(confidence, 0.5)
+            if text:
+                cells.append(Cell(text=text, confidence=confidence))
 
-            if not text:
-                continue
+        if grade_col is not None and not have_grade and course_box is not None and span is not None:
+            text, confidence = _row_grade(
+                image, words, grade_col, span, course_box, None, scale, "", None, page_height
+            )
 
-            cells.append(Cell(text=text, confidence=confidence))
+            if text:
+                cells.append(Cell(text=text, confidence=confidence))
 
         if cells:
             rows.append(cells)
 
     return rows
+
+
+def _row_grade(image, words, grade_col, span, course_box, cell_box, scale, text, confidence, page_height):
+    """Re-read a row's grade from the course row's height and the grade column's width."""
+
+    from docling_core.types.doc import BoundingBox, CoordOrigin
+
+    if span is not None and course_box is not None:
+        height = course_box.b - course_box.t
+        box = BoundingBox(
+            l=span[0] - 2, r=span[1] + 2, t=course_box.t - height * 0.1, b=course_box.b + height * 0.1,
+            coord_origin=CoordOrigin.TOPLEFT,
+        )
+    elif cell_box is not None:
+        box = cell_box
+    else:
+        return text, confidence
+
+    return _grade_for_row(image, words, box, scale, text, confidence)
+
+
+# Phone photos and small scans are brought to about this width (pixels) before layout analysis.
+TARGET_IMAGE_WIDTH = 1700
+MAX_IMAGE_SIDE = 4400
+MAX_SOURCE_PIXELS = 25_000_000
+
+
+def _prepare_image(path: Path, workdir: Path) -> Path:
+    """
+    Straighten and enlarge an image upload before layout analysis: a tilted or
+    small page breaks table detection. Written to a private temp folder that
+    is removed afterwards; nothing leaves this machine.
+    """
+
+    from PIL import Image, ImageOps
+
+    with Image.open(path) as source:
+        if source.width * source.height > MAX_SOURCE_PIXELS:
+            return path
+
+        gray = ImageOps.autocontrast(ImageOps.exif_transpose(source).convert("L"))
+
+    gray = _deskew(gray)
+    factor = min(max(TARGET_IMAGE_WIDTH / gray.width, 1.0), MAX_IMAGE_SIDE / max(gray.size))
+
+    if factor > 1.01:
+        gray = gray.resize((int(gray.width * factor), int(gray.height * factor)), Image.LANCZOS)
+
+    prepared = workdir / "page.png"
+    # dpi makes the page size in points predictable for the layout step.
+    gray.save(prepared, dpi=(200, 200))
+
+    return prepared
 
 
 def parse_file(path: Path) -> ParsedDocument:
@@ -417,9 +564,10 @@ def parse_file(path: Path) -> ParsedDocument:
 
     from docling_core.types.doc import DocItemLabel, TableItem
 
-    with _PARSE_LOCK:
+    with tempfile.TemporaryDirectory(prefix="cie_scan_") as workdir, _PARSE_LOCK:
+        source = _prepare_image(path, Path(workdir)) if path.suffix.lower() in IMAGE_SUFFIXES else path
         result = get_converter().convert(
-            str(path), raises_on_error=False, max_num_pages=MAX_PAGES,
+            str(source), raises_on_error=False, max_num_pages=MAX_PAGES,
             max_file_size=MAX_FILE_BYTES, page_range=(1, MAX_PAGES),
         )
     document = result.document

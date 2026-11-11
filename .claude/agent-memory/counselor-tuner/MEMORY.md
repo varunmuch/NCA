@@ -1,0 +1,1 @@
+- [Crisis failure sources](crisis-failure-sources.md) — page-open in crisis turns comes from record_updates (code); safety net misses mild distress

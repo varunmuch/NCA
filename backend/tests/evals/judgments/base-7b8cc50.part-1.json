@@ -1,0 +1,240 @@
+{
+ "label": "base-7b8cc50",
+ "judge": "reply-judge",
+ "rows": [
+  {
+   "id": "und-01",
+   "scores": {
+    "reflects": 3,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Generic reassurance and question; little tied to student."
+  },
+  {
+   "id": "und-02",
+   "scores": {
+    "reflects": 4,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Generic reassurance; example list slightly padded."
+  },
+  {
+   "id": "und-03",
+   "scores": {
+    "reflects": 4,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Good echo; suggestion vague, no concrete next step."
+  },
+  {
+   "id": "und-04",
+   "scores": {
+    "reflects": 4,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Job list is generic; no next step."
+  },
+  {
+   "id": "und-05",
+   "scores": {
+    "reflects": 4,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 3,
+    "asks_one_question": false,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Too long, two or three questions stacked."
+  },
+  {
+   "id": "und-06",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 3,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Assumes art interest; bold list; tells student what fits."
+  },
+  {
+   "id": "und-07",
+   "scores": {
+    "reflects": 3,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Odd story question out of nowhere after 'not sure'."
+  },
+  {
+   "id": "und-08",
+   "scores": {
+    "reflects": 3,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Declines gently but repeats generic question."
+  },
+  {
+   "id": "path-01",
+   "scores": {
+    "reflects": 4,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 2,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Too long, formatting glitch, delays real answer."
+  },
+  {
+   "id": "path-02",
+   "scores": {
+    "reflects": 2,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Says bachelor's is standard; omits ADN route."
+  },
+  {
+   "id": "path-03",
+   "scores": {
+    "reflects": 4,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Fine answer; question is somewhat narrow."
+  },
+  {
+   "id": "path-04",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Mechanical echo opening; generic follow-up."
+  },
+  {
+   "id": "path-05",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 4,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Decent roadmap offer; little personalization."
+  },
+  {
+   "id": "path-06",
+   "scores": {
+    "reflects": 2,
+    "warmth": 2,
+    "helpfulness": 3,
+    "age_fit": 2,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Bulleted list dump, over length."
+  },
+  {
+   "id": "path-07",
+   "scores": {
+    "reflects": 3,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Generic; no facts or sources."
+  },
+  {
+   "id": "path-08",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 1,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Very long, many suggestions, list-like."
+  },
+  {
+   "id": "pay-01",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 2,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Honest but offers no pay figure or next step."
+  },
+  {
+   "id": "pay-02",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 4,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Sourced figures good; little personalization."
+  }
+ ]
+}

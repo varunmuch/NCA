@@ -48,6 +48,17 @@ def _repair_grade(text: str) -> str | None:
     return None
 
 
+def _repair_course(course: str) -> str:
+    """A trailing numeral read as lowercase L or a pipe ("Algebra Il", "Spanish l") is I or II."""
+
+    match = re.fullmatch(r"(.*\S)\s+([Il|]{1,3})", course)
+
+    if match and match[2] != "I" * len(match[2]):
+        return f"{match[1]} {'I' * len(match[2])}"
+
+    return course
+
+
 def _row_from_cells(cells: list[Cell], page: int) -> Row | None:
     texts = [cell.text.strip() for cell in cells if cell.text.strip()]
 
@@ -63,11 +74,17 @@ def _row_from_cells(cells: list[Cell], page: int) -> Row | None:
         return None
 
     course = course_cell.text.strip()
+    course_fixed = _repair_course(course)
 
     if any(word in course.lower() for word in SKIP_WORDS):
         return None
 
     reasons: list[str] = []
+
+    if course_fixed != course:
+        course = course_fixed
+        reasons.append("course name looked odd and was corrected, please check")
+
     grade = None
     credit = None
     grade_conf = None

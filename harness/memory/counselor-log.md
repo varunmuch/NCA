@@ -1,0 +1,2 @@
+# Counselor changes tried (one line each; reject = don't retry that idea)
+- 2026-11-11 [reject] target=crisis_ok | Broadened prompt safety rule with distress triggers (overwhelmed, can't sleep, crying, drowning) + 'end there' with 988 and trusted adult | not measured (reviewer rejected first) | why: Reviewer: triggers too broad for everyday stress; code (safety.is_crisis false) still attaches cards/pages/follow-ups, so prompt alone can't deliver it

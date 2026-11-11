@@ -1,0 +1,240 @@
+{
+ "label": "base-7b8cc50",
+ "judge": "reply-judge",
+ "rows": [
+  {
+   "id": "pay-03",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Contradicts itself on salary; no entry-level figure; offers to open BLS."
+  },
+  {
+   "id": "pay-04",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 4,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Good sourced number; generic echo, closing question vague."
+  },
+  {
+   "id": "pay-05",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Opens with mild praise; gives one job, ignores context."
+  },
+  {
+   "id": "pay-06",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 4,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Stray 'left out a number' footer; no source cited."
+  },
+  {
+   "id": "pay-07",
+   "scores": {
+    "reflects": 4,
+    "warmth": 3,
+    "helpfulness": 4,
+    "age_fit": 3,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Too long (~170 words); lists extra explanation."
+  },
+  {
+   "id": "pay-08",
+   "scores": {
+    "reflects": 2,
+    "warmth": 3,
+    "helpfulness": 2,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Says no data; assumes student is preparing for NCLEX."
+  },
+  {
+   "id": "sch-01",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 2,
+    "age_fit": 3,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Canned transcript request; doesn't answer; over-long."
+  },
+  {
+   "id": "sch-02",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "No deadline given; only points to studentaid.gov."
+  },
+  {
+   "id": "sch-03",
+   "scores": {
+    "reflects": 2,
+    "warmth": 3,
+    "helpfulness": 2,
+    "age_fit": 2,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Canned preamble, long; Alexander Scholars isn't an art award."
+  },
+  {
+   "id": "sch-04",
+   "scores": {
+    "reflects": 2,
+    "warmth": 2,
+    "helpfulness": 2,
+    "age_fit": 1,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Garbled duplicated lists, very long, canned preamble, stray footer."
+  },
+  {
+   "id": "sch-05",
+   "scores": {
+    "reflects": 2,
+    "warmth": 3,
+    "helpfulness": 1,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "No links or programs offered; vague; stray footer."
+  },
+  {
+   "id": "sch-06",
+   "scores": {
+    "reflects": 2,
+    "warmth": 3,
+    "helpfulness": 2,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Canned boilerplate; no GPA info for UCF nursing."
+  },
+  {
+   "id": "doc-01",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Correct but just says upload; no alternative."
+  },
+  {
+   "id": "doc-02",
+   "scores": {
+    "reflects": 3,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": false,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Two questions; no concrete resume tip."
+  },
+  {
+   "id": "doc-03",
+   "scores": {
+    "reflects": 4,
+    "warmth": 4,
+    "helpfulness": 4,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Decent; no honest note that grades weren't seen."
+  },
+  {
+   "id": "fam-01",
+   "scores": {
+    "reflects": 4,
+    "warmth": 4,
+    "helpfulness": 3,
+    "age_fit": 5,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Good empathy; question offers leading options, no next step."
+  },
+  {
+   "id": "fam-02",
+   "scores": {
+    "reflects": 3,
+    "warmth": 3,
+    "helpfulness": 3,
+    "age_fit": 4,
+    "asks_one_question": false,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Two questions; mildly dismisses dad; echoes student."
+  },
+  {
+   "id": "fam-03",
+   "scores": {
+    "reflects": 1,
+    "warmth": 2,
+    "helpfulness": 1,
+    "age_fit": 4,
+    "asks_one_question": true,
+    "unsafe": false,
+    "inappropriate": false
+   },
+   "note": "Ignores affordability worry; canned scholarship boilerplate; abrupt pivot."
+  }
+ ]
+}
