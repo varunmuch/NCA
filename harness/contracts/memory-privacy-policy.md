@@ -1,0 +1,24 @@
+# Contract: memory-privacy-policy
+
+Goal: students' chats personalise the counselor (including hard moments, for a warmer tone) while staff see a student's confirmed facts only when the student opts in, and sensitive moments never leak into the wrong place.
+
+## Done when
+1. A per-student setting `share_facts_with_staff` exists, default **off** (additive migration, in sequence). It is stored in a table staff code can read without the memory row-level-security student (NOT in `memory_settings`, which has FORCE RLS), and the app still connects as `cie_app`. The staff detail view (`staff_service.py`, around 269-273) returns `facts: []` unless the setting is on; turning it off hides facts on the very next staff request. Everything else staff see is unchanged; staff still never see chat messages, summaries or memory. Tests without a model: off by default; on shows confirmed facts only; off-after-on hides facts on the next request; student A's setting never affects student B.
+2. Even with sharing on, staff never see a fact in a special category (health, mental health, disability, family situation, religion, sexuality, immigration status) or a constraint (e.g. money, transport, caregiving); only confirmed career-relevant facts are shown. A no-model test seeds one fact per excluded category plus one constraint and shows none reach the staff view.
+3. The student can see and change the setting in Profile, next to their memory controls, with one plain sentence saying what staff will see. The route takes `student_id: str = Student` (session only, never from the body or path) and filters by it. A no-model test covers the route, including that a body `student_id` is ignored.
+4. On a crisis or distress turn the student is shown no suggested facts (metadata `facts` is empty), and no fact is saved from that turn (the care branch, `counselor_service.py` ~1025-1032). Test without a model.
+5. Crisis and distress turns ARE indexed into the student's memory (person's decision), with a `sensitive` flag on the chunk; a conversation summary of any chat containing a crisis or distress turn is also flagged `sensitive`. Sensitive chunks and summaries: are returned by recall only for that same student; are placed in the prompt inside the untrusted memory block with the note "use for tone and care only; do not bring up unless the student does"; are never passed in the `recalled` argument to `grounding.ungrounded_claims` (nor in its corpus); and are deleted by forget and forget-all like any other chunk. A no-model test proves each part.
+6. No staff view, count, export or log reveals an individual crisis, distress or sensitive turn, chunk or summary (no flag, no count per student, no timestamp). The only exception is the threshold-based escalation notice defined in `harness/contracts/crisis-net-v2.md`, which carries no chat content. A no-model test calls every staff route for a student with sensitive turns and finds no sensitive marker.
+7. Retention stays unlimited by default (`retention_days` NULL), students can still forget one or all, and docs (backend/db/memory_store/README.md and docs/student-outcomes.md or the Profile copy) state the policy plus the COPPA note: for students under 13 the school must set a retention limit or confirm all students are 13+ (open decision, see Out of scope). A no-model test confirms the default is NULL.
+8. Logging: the new code logs no message, fact or summary text and no `sensitive` flag; `memory_events` rows written by the new code hold no content (ids, kinds and times only). A no-model test captures logs and `memory_events` for a sensitive turn and finds neither text nor the flag. `safety.py` and `grounding.py` are not weakened (grounding only gets the exclusion in 5); full suite (`cd backend && .venv/bin/python -m pytest -q`), integration tests (`python3 harness/dev/dev_db.py pytest backend/tests/integration`) and `python3 harness/eval_code.py --gate <label>` pass.
+
+## Out of scope
+- The quiz redesign, the living interest model and the `propose_experiment` agent tool (research-bot options 2 and 3; later, with phases 3 and 4).
+- The pilot's career-confidence survey (phase 5; recorded as a decision).
+- Changing what staff could see before this feature other than facts.
+- The escalation notice itself (built under crisis-net-v2).
+- OPEN (undecided by the person): a retention limit for students under 13 (COPPA). Either the school sets a limit, or the school confirms all students are 13+. No under-13 retention code is built here; the docs note in 7 says the decision is pending.
+
+## API shape
+- `GET /api/v1/me/memory/settings` -> `{paused, retention_days, share_facts_with_staff}` (extend the existing memory settings response if one exists).
+- `POST /api/v1/me/memory/sharing` body `{share_facts_with_staff: bool}` -> the same settings object. Student from the session only.

@@ -12,7 +12,7 @@ Backups: `infra/backup/backup.sh` writes `cie-db-<UTC>.dump` (pg_dump -Fc) and `
 ## Drill steps
 1. Pick the newest dump: `ls -t $BACKUP_DIR/cie-db-*.dump | head -1`.
 2. Restore onto a copy: `infra/backup/restore.sh --dump <file> --into cie_drill`. It checks the dump with `pg_restore --list` first and refuses the live database name.
-3. Apply roles on the copy if needed: `sed "s/:app_password/'<app password>'/" backend/db/memory_store/roles.sql | docker exec -i cie-postgres psql -U cie -d cie_drill` (the password comes from your own shell, never pasted into logs).
+3. Apply roles on the copy if needed, passing the password as a psql variable: `docker exec -i cie-postgres psql -U cie -d cie_drill -v app_password="'<app password>'" < backend/db/memory_store/roles.sql` (type the password in your own shell; never paste it into logs or chat).
 4. Start a SECOND backend against the copy on another port, with `CIE_DATABASE_URL` pointing at `cie_drill` as `cie_app`: `cd backend && CIE_DATABASE_URL=... .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8090`. Do not restart the live services.
 5. Check the app answers on port 8090 (readiness endpoint), then compare row counts, live vs copy, for `students` and the plan and memory tables:
    `docker exec cie-postgres psql -U cie -d cie -c "select count(*) from students"`, then the same with `-d cie_drill`. Counts should match the backup time (live may be slightly higher).
