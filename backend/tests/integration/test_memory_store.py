@@ -351,3 +351,21 @@ def test_history_cursor_does_not_skip_rows_with_the_same_time():
                 cursor = (page[0]["occurred_at"], page[0]["id"])
             assert sorted(seen) == ["one", "three", "two"]
     run(go())
+
+
+def test_sensitive_turns_are_flagged_recalled_for_their_student_only_and_forgotten():
+    async def go():
+        async with world("a", "b") as (app, owner, w):
+            a, b = w["a"], w["b"]
+            async with store.student_scope(app, a["id"]) as db:
+                hard = await store.add_turn(db, a["id"], a["conv"], a["msgs"][0], a["msgs"][1], "Student: feeling hopeless about school\nCounselor: I am here", NOW, sensitive=True)
+                plain = await store.add_turn(db, a["id"], a["conv"], a["msgs"][2], a["msgs"][3], "Student: school robotics club", NOW)
+            await embed_pending(app, a)
+            hits = {h.id: h.sensitive for h in await ask(app, a, "school")}
+            assert hits == {hard: True, plain: False}
+            assert await ask(app, b, "hopeless school") == []
+            async with store.student_scope(app, a["id"]) as db:
+                assert await store.forget(db, a["id"], hard) is True
+                assert await store.forget_all(db, a["id"]) == 1
+            assert await ask(app, a, "hopeless") == []
+    run(go())

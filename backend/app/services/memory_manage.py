@@ -15,6 +15,7 @@ from datetime import datetime
 from fastapi import HTTPException
 
 from app.memory import store
+from app.services import sharing
 
 KIND_LABELS = {"turn": "A conversation", "summary": "A chat summary", "fact": "A fact about you"}
 MAX_LIMIT = 200
@@ -95,3 +96,18 @@ async def export_all(student_id: str, *, factory=None) -> dict:
         rows = await store.export_memory(db, student_id)
 
     return {"enabled": enabled, "count": len(rows), "memories": rows}
+
+
+async def get_settings(student_id: str, *, factory=None) -> dict:
+    """Pause, retention (None = keep until forgotten) and whether staff see confirmed facts."""
+    async with store.student_scope(factory or _factory(), student_id) as db:
+        enabled = await store.memory_enabled(db, student_id)
+        retention = await store.get_retention(db, student_id)
+
+    return {"paused": not enabled, "retention_days": retention,
+            "share_facts_with_staff": await sharing.get_sharing(student_id, factory=factory)}
+
+
+async def set_sharing(student_id: str, share: bool, *, factory=None) -> dict:
+    await sharing.set_sharing(student_id, share, factory=factory)
+    return await get_settings(student_id, factory=factory)

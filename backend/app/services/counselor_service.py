@@ -1023,7 +1023,8 @@ async def run_turn_stream(
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
 
             if care:
-                # No buttons pulling toward plans or careers in a crisis turn.
+                # No buttons pulling toward plans or careers in a crisis turn, and no facts to save.
+                output["facts"] = []
                 output["suggested_actions"] = []
                 output["quick_replies"] = []
                 output["follow_up_question"] = ""
@@ -1059,7 +1060,7 @@ async def run_turn_stream(
 
     proposed = await add_facts(
         student_id,
-        output["facts"],
+        [] if care else output["facts"],
         status="suggested",
         source_type="conversation",
         source_id=conversation.id,
@@ -1147,7 +1148,7 @@ async def run_turn_stream(
 
     # Memory: log what was retrieved, then index this turn. Best effort; a problem here never fails the reply.
     await memory_service.record_recall(student_id, assistant_message.id, context)
-    await memory_service.index_turn(student_id, conversation.id, user_message, assistant_message)
+    await memory_service.index_turn(student_id, conversation.id, user_message, assistant_message, sensitive=care)
 
     # Careers the student named that we don't have are looked up and added
     # for everyone, after the reply (never slowing it).
@@ -1321,7 +1322,12 @@ async def summarize_if_needed(conversation_id: str) -> None:
 
         conversation.summary = summary.strip()
         conversation.summarized_through_message_id = older[-1].id
+        # A summary of a chat that held a crisis or distress turn is flagged the same way.
+        student_texts = (
+            await db.execute(select(Message.content).where(Message.conversation_id == conversation_id, Message.role == "user"))
+        ).scalars().all()
+        hard = any(safety.needs_care(content or "") for content in student_texts)
         await db.commit()
         student_id, new_summary = conversation.student_id, conversation.summary
 
-    await memory_service.index_summary(student_id, conversation_id, new_summary)
+    await memory_service.index_summary(student_id, conversation_id, new_summary, sensitive=hard)

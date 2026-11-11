@@ -23,6 +23,7 @@ import type {
   HomeSummary,
   MeResponse,
   MemoryList,
+  MemorySettings,
   PlanDetail,
   PlanStreamEvent,
   QuickPath,
@@ -196,6 +197,14 @@ export const api = {
   pauseMemory: () => request<{ enabled: boolean }>("/me/memory/pause", { method: "POST" }),
 
   resumeMemory: () => request<{ enabled: boolean }>("/me/memory/resume", { method: "POST" }),
+
+  memorySettings: () => request<MemorySettings>("/me/memory/settings"),
+
+  setShareFactsWithStaff: (share: boolean) =>
+    request<MemorySettings>("/me/memory/sharing", {
+      method: "POST",
+      body: json({ share_facts_with_staff: share }),
+    }),
 
   exportMemory: () => request<{ enabled: boolean; count: number; memories: unknown[] }>("/me/memory/export"),
 

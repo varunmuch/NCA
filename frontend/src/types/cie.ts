@@ -876,3 +876,9 @@ export type MemoryList = {
   /** Pass as `before` to load the next page; null when there is no more. */
   next_before: string | null;
 };
+
+export type MemorySettings = {
+  paused: boolean;
+  retention_days: number | null;
+  share_facts_with_staff: boolean;
+};

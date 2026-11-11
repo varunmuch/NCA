@@ -52,7 +52,7 @@ def install(monkeypatch, world: World) -> World:
         world.chunks.append({"student": sid, "type": "turn", "content": content, "embedding": None})
         return len(world.chunks)
 
-    async def add_summary(db, sid, conv, content, at):
+    async def add_summary(db, sid, conv, content, at, **kw):
         world.record("add_summary", sid, conv)
         return 100
 

@@ -51,3 +51,10 @@ Pass-1 evals are proxies: one primary step, actionable wording, sourced dates, g
 ## Deliberately not here
 
 No feeds of tips, no streaks or guilt, no long lists, no promises about admission, money or jobs.
+
+## Privacy the student controls (memory and staff)
+
+- The counselor remembers past chats, including hard moments, so it can be warmer. It uses those only for tone and care, and does not bring them up unless the student does. No suggested facts are made from a hard moment.
+- Any verified school staff member sees the student's confirmed career facts list only if the student turns on sharing in Profile (off by default). Staff can already see interests from the profile; the switch shares the confirmed facts list. Staff never see chats, summaries or memory. A word filter hides facts that look personal (health, family, sexuality or gender, religion, immigration, justice, abuse, money). It fails safe but is not a guarantee, so the copy says "hidden", not "never".
+- Memory is kept until the student forgets it (no time limit by default). Students can forget one memory or everything.
+- OPEN (COPPA): for students under 13, the school must set a retention limit or confirm all students are 13+. Pending the person's decision.

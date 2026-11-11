@@ -118,11 +118,12 @@ def test_export_has_only_own_memories(mem):
 
 def test_the_routes_take_the_student_from_the_session_only():
     routes = [r for r in student_routes.router.routes if "/me/memory" in r.path]
-    assert len(routes) == 6
+    assert len(routes) == 8
 
     for route in routes:
         assert current_student_id in [d.call for d in route.dependant.dependencies], route.path
-        assert not [p for p in route.dependant.body_params], route.path  # no body, so no student id from the client
+        # Only the sharing choice has a body, and it carries no student id.
+        assert [p.name for p in route.dependant.body_params] == (["payload"] if route.path.endswith("/sharing") else []), route.path
 
 
 def test_the_route_handler_passes_the_authenticated_student(mem):

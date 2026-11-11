@@ -434,6 +434,21 @@ async def export_memory(student_id: str = Student):
     )
 
 
+@router.get("/me/memory/settings")
+async def memory_settings(student_id: str = Student):
+    return await memory_manage.get_settings(student_id)
+
+
+class SharingChoice(BaseModel):
+    share_facts_with_staff: bool
+
+
+@router.post("/me/memory/sharing")
+async def memory_sharing(payload: SharingChoice, student_id: str = Student):
+    # The student comes from the session only; an extra student_id in the body is ignored.
+    return await memory_manage.set_sharing(student_id, payload.share_facts_with_staff)
+
+
 @router.post("/me/memory/pause")
 async def pause_memory(student_id: str = Student):
     return await memory_manage.set_paused(student_id, True)

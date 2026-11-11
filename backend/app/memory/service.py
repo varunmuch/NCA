@@ -20,6 +20,7 @@ CIE_MEMORY=0 switches the whole feature off (the test suite does this by default
 import asyncio
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -99,15 +100,18 @@ async def _guarded(kind: str, coro_factory) -> None:
         log.warning("memory write skipped: kind=%s error=%s", kind, type(exc).__name__)
 
 
-async def index_turn(student_id: str, conversation_id: str, user_message, assistant_message, *, factory=None) -> None:
-    """Index one question-and-answer exchange after the reply is saved, and queue its embedding."""
+async def index_turn(student_id: str, conversation_id: str, user_message, assistant_message, *, sensitive: bool = False,
+                     factory=None) -> None:
+    """Index one question-and-answer exchange after the reply is saved, and queue its embedding.
+    `sensitive` marks a crisis or distress turn: kept for tone, recalled only for this student."""
     async def work() -> None:
         occurred_at = _now()
         async with store.student_scope(factory or _factory(), student_id) as db:
             if not await _within_retention(db, student_id, occurred_at):
                 return
             chunk_id = await store.add_turn(db, student_id, conversation_id, user_message.id, assistant_message.id,
-                                            turn_text(user_message.content, assistant_message.content), occurred_at)
+                                            turn_text(user_message.content, assistant_message.content), occurred_at,
+                                            sensitive=sensitive)
             if chunk_id is not None:
                 await job_queue.enqueue(db, EMBED_KIND, student_id)
         if chunk_id is not None:
@@ -116,14 +120,14 @@ async def index_turn(student_id: str, conversation_id: str, user_message, assist
     await _guarded("turn", work)
 
 
-async def index_summary(student_id: str, conversation_id: str, summary: str, *, factory=None) -> None:
+async def index_summary(student_id: str, conversation_id: str, summary: str, *, sensitive: bool = False, factory=None) -> None:
     """A refreshed conversation summary replaces the old one (which stays as history)."""
     if not summary.strip():
         return
 
     async def work() -> None:
         async with store.student_scope(factory or _factory(), student_id) as db:
-            chunk_id = await store.add_summary(db, student_id, conversation_id, summary, _now())
+            chunk_id = await store.add_summary(db, student_id, conversation_id, summary, _now(), sensitive=sensitive)
             if chunk_id is not None:
                 await job_queue.enqueue(db, EMBED_KIND, student_id)
         if chunk_id is not None:
@@ -176,10 +180,39 @@ def _clip(value: str, limit: int) -> str:
     return value if len(value) <= limit else value[: limit - 1].rsplit(" ", 1)[0] + "..."
 
 
-def _memory_lines(hits) -> tuple[list[str], list[str], list]:
-    lines, student_lines, shown, used = [], [], [], 0
+SENSITIVE_NOTE = "use for tone and care only; do not bring up unless the student does"
+# The rule itself is stated in the trusted section header (context_service); this label inside the
+# untrusted block is only a marker. Any copy of it in ordinary content is defused so it can't be faked.
+HARD_HEADER = "Earlier hard moments"
+_HEADER_RE = re.compile(r"earlier\s+hard\s+moments", re.IGNORECASE)
 
-    for hit in hits:
+
+def _defuse(text: str) -> str:
+    return _HEADER_RE.sub("Earlier hard-moments", text)
+
+
+def _memory_lines(hits) -> tuple[list[str], list[str], list]:
+    """Ordinary hits first, then hard-moment hits under their own note. The student's words from a
+    hard moment are never added to `student_lines` (what grounding may treat as recalled)."""
+    lines, student_lines, shown, used = [], [], [], 0
+    sensitive_lines: list[str] = []
+    header = f"{HARD_HEADER} ({SENSITIVE_NOTE}):"
+    ordered = [h for h in hits if not getattr(h, "sensitive", False)] + [h for h in hits if getattr(h, "sensitive", False)]
+
+    for hit in ordered:
+        hard = bool(getattr(hit, "sensitive", False))
+        if hard:
+            line = _defuse(f"- {hit.occurred_at:%b %d, %Y}, {_clip(student_part(hit.content) if hit.source_type == 'turn' else hit.content, STUDENT_CHARS)}")
+            if not sensitive_lines:
+                used += len(header)  # the header line counts against the block
+            if used + len(line) > MEMORY_BLOCK_CHARS and (lines or sensitive_lines):
+                if not sensitive_lines:
+                    used -= len(header)
+                break
+            used += len(line)
+            sensitive_lines.append(line)
+            shown.append(hit)
+            continue
         if hit.source_type == "turn":
             student = student_part(hit.content)
             counselor = hit.content.split("\nCounselor:", 1)[1] if "\nCounselor:" in hit.content else ""
@@ -190,12 +223,17 @@ def _memory_lines(hits) -> tuple[list[str], list[str], list]:
         else:
             line = f"- {hit.occurred_at:%b %d, %Y}, notes from an earlier chat: {_clip(hit.content, STUDENT_CHARS + COUNSELOR_CHARS)}"
 
+        line = _defuse(line)
         if used + len(line) > MEMORY_BLOCK_CHARS and lines:
             break
 
         used += len(line)
         lines.append(line)
         shown.append(hit)
+
+    if sensitive_lines:
+        lines.append(header)
+        lines.extend(sensitive_lines)
 
     return lines, student_lines, shown
 

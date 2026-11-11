@@ -19,7 +19,7 @@ import hashlib
 import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from sqlalchemy import bindparam, text
@@ -50,6 +50,7 @@ class Hit:
     vec_rank: int | None
     txt_rank: int | None
     score: float
+    sensitive: bool = False  # set by search(); true for a hard-moment turn or a summary of such a chat
 
 
 @asynccontextmanager
@@ -81,6 +82,11 @@ async def set_enabled(db: AsyncSession, student_id: str, enabled: bool) -> None:
     await _event(db, student_id, None, "resumed" if enabled else "paused")
 
 
+async def get_retention(db: AsyncSession, student_id: str) -> int | None:
+    row = (await db.execute(text("SELECT retention_days FROM memory_settings WHERE student_id = :s"), {"s": student_id})).first()
+    return row[0] if row else None
+
+
 async def set_retention(db: AsyncSession, student_id: str, days: int | None) -> None:
     await db.execute(text("""
         INSERT INTO memory_settings (student_id, retention_days) VALUES (:s, :d)
@@ -92,18 +98,19 @@ async def set_retention(db: AsyncSession, student_id: str, days: int | None) -> 
 async def _insert(db: AsyncSession, student_id: str, source_type: str, content: str, occurred_at: datetime, *,
                   hash_ids: Sequence, conversation_id: str | None = None, first_message_id: int | None = None,
                   last_message_id: int | None = None, fact_id: int | None = None, importance: float = 0.5,
-                  pinned: bool = False, metadata: dict | None = None) -> int | None:
+                  pinned: bool = False, metadata: dict | None = None, sensitive: bool = False) -> int | None:
     """Insert one chunk. Returns its id (the existing one if already indexed), or None when memory is paused."""
     if not await memory_enabled(db, student_id):
         return None
 
     params = {"s": student_id, "t": source_type, "c": conversation_id, "fm": first_message_id, "lm": last_message_id,
               "f": fact_id, "content": content.strip(), "h": chunk_hash(source_type, hash_ids, content.strip()),
-              "imp": importance, "pin": pinned, "at": occurred_at, "meta": json.dumps(metadata or {})}
+              "imp": importance, "pin": pinned, "at": occurred_at, "meta": json.dumps(metadata or {}),
+              "sens": sensitive}
     row = (await db.execute(text("""
         INSERT INTO memory_chunks (student_id, source_type, conversation_id, first_message_id, last_message_id, fact_id,
-                                   content, content_hash, importance, pinned, occurred_at, metadata)
-        VALUES (:s, :t, :c, :fm, :lm, :f, :content, :h, :imp, :pin, :at, CAST(:meta AS jsonb))
+                                   content, content_hash, importance, pinned, occurred_at, metadata, sensitive)
+        VALUES (:s, :t, :c, :fm, :lm, :f, :content, :h, :imp, :pin, :at, CAST(:meta AS jsonb), :sens)
         ON CONFLICT (student_id, source_type, content_hash) WHERE status = 'active' DO NOTHING
         RETURNING id"""), params)).first()
 
@@ -165,13 +172,14 @@ async def tombstones(db: AsyncSession, student_id: str) -> Tombstones:
 
 
 async def add_turn(db: AsyncSession, student_id: str, conversation_id: str, first_message_id: int, last_message_id: int,
-                   content: str, occurred_at: datetime, importance: float = 0.5, metadata: dict | None = None) -> int | None:
+                   content: str, occurred_at: datetime, importance: float = 0.5, metadata: dict | None = None,
+                   sensitive: bool = False) -> int | None:
     """One question-and-answer exchange (or any run of messages), embedded later by the worker."""
     if (await tombstones(db, student_id)).blocks_turn(first_message_id, last_message_id, occurred_at):
         return None  # the student asked to forget it
     return await _insert(db, student_id, "turn", content, occurred_at, hash_ids=(conversation_id, first_message_id, last_message_id),
                          conversation_id=conversation_id, first_message_id=first_message_id, last_message_id=last_message_id,
-                         importance=importance, metadata=metadata)
+                         importance=importance, metadata=metadata, sensitive=sensitive)
 
 
 async def _mark_superseded(db: AsyncSession, student_id: str, rows: Sequence, new_id: int) -> list[int]:
@@ -181,12 +189,13 @@ async def _mark_superseded(db: AsyncSession, student_id: str, rows: Sequence, ne
     return ids
 
 
-async def add_summary(db: AsyncSession, student_id: str, conversation_id: str, content: str, occurred_at: datetime) -> int | None:
+async def add_summary(db: AsyncSession, student_id: str, conversation_id: str, content: str, occurred_at: datetime,
+                      sensitive: bool = False) -> int | None:
     """A conversation's rolling summary. The previous summary becomes history, not search."""
     if (await tombstones(db, student_id)).blocks_summary(conversation_id, occurred_at):
         return None
     new_id = await _insert(db, student_id, "summary", content, occurred_at, hash_ids=(conversation_id,),
-                           conversation_id=conversation_id, importance=0.6)
+                           conversation_id=conversation_id, importance=0.6, sensitive=sensitive)
     if new_id is not None:
         rows = (await db.execute(text("""
             UPDATE memory_chunks SET status = 'superseded', superseded_by = :new
@@ -257,7 +266,13 @@ async def search(db: AsyncSession, student_id: str, query_vector: Sequence[float
     rows = (await db.execute(_SEARCH, {"s": student_id, "q": vec_literal(query_vector), "text": query_text, "model": model, "k": k,
                                        "pool": pool, "hl": half_life_days, "conv": conversation_id, "floor": recent_floor_message_id,
                                        "types": types})).all()
-    return [Hit(*row) for row in rows]
+    hits = [Hit(*row) for row in rows]
+    if not hits:
+        return hits
+    flagged = {r[0] for r in (await db.execute(
+        text("SELECT id FROM memory_chunks WHERE student_id = :s AND sensitive AND id = ANY(CAST(:ids AS bigint[]))"),
+        {"s": student_id, "ids": [h.id for h in hits]})).all()}
+    return [replace(h, sensitive=h.id in flagged) for h in hits]
 
 
 async def search_knowledge(db: AsyncSession, query_vector: Sequence[float] | None, query_text: str, model: str, *,

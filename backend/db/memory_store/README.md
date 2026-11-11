@@ -117,3 +117,10 @@ In production the app's `CIE_DATABASE_URL` must use the `cie_app` role, not the 
 - Open decisions: the embedding model and dimension (default 384; storage and speed scale with it), the chunking
   rule for long turns, how often to refresh summaries, and the recency and importance weights.
 - Nothing is wired into `counselor_service.py` yet.
+
+## Privacy policy: staff sharing, hard moments, retention
+
+- **Staff sharing.** `student_sharing.share_facts_with_staff` (migration 0009, default off) lives in its own table, outside the row-level security on `memory_settings`, so the staff view can read it. When on, staff see only confirmed, career-relevant facts (`app/services/sharing.py`): never health, mental health, disability, family situation, religion, sexuality, immigration status, or constraints such as money, transport or caregiving. Staff never see chat messages, summaries or memory.
+- **Hard moments.** A crisis or distress turn shows the student no suggested facts and saves none, but it IS indexed into memory with `memory_chunks.sensitive = true`; a summary of a chat that held one is flagged too. Sensitive chunks come back only for that student, go into the untrusted memory block under the note "use for tone and care only; do not bring up unless the student does", and are never given to grounding as recalled text. Forget and forget-all delete them like any chunk. No staff route, count, export or log shows the flag; `memory_events` and logs hold ids and kinds only.
+- **Retention.** `retention_days` stays NULL (keep until the student forgets) by default. Students can forget one memory or all of it at any time.
+- **OPEN (COPPA, students under 13).** Undecided: either the school sets a retention limit, or the school confirms all students are 13 or older. No under-13 retention code exists yet.

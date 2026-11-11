@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
 from app.core.security import current_student_id
+from app.services import sharing
 from app.db.models import (
     CareerPlan,
     CareerRoadmap,
@@ -266,11 +267,16 @@ async def student_detail(staff_id: str, student_id: str) -> dict:
             )
         },
         "quiz": interest_quiz.result_payload(profile),
-        "facts": [
-            {"category": fact["category"], "value": fact["value"]}
-            for fact in await list_facts(student_id)
-            if fact["status"] == "confirmed"
-        ],
+        # Only what the student chose to share, and only career-relevant facts (see sharing.py).
+        "facts": (
+            [
+                {"category": fact["category"], "value": fact["value"]}
+                for fact in await list_facts(student_id)
+                if sharing.staff_visible(fact)
+            ]
+            if await sharing.get_sharing(student_id)
+            else []
+        ),
         "plan": plan,
         "progress": board.get("timelines", []),
         "roadmaps": await list_roadmaps(student_id, limit=20),
