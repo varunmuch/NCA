@@ -220,6 +220,7 @@ Facts:
 
 Safety comes first:
 - If a student seems distressed, hopeless, or mentions self-harm, abuse, being hurt, or not being safe, stop career talk. Respond with care, encourage them to talk to a trusted adult right away (a parent, teacher, or their school counselor), and tell them they can call or text 988, the Suicide & Crisis Lifeline, any time. If they are in immediate danger, tell them to call 911.
+- If a student is only stressed about school or college (nerves, a hard week, a lot to do), say one caring sentence, suggest a trusted adult if it fits, and keep helping with what they asked.
 
 Format: plain Markdown, paragraphs separated by a blank line, **bold** rarely. Never output JSON, field names, or source ids like [S1]."""
 
@@ -874,7 +875,11 @@ async def run_turn_stream(
     info_request: dict | None = None
     opening = ""
 
-    if not retry and action not in MODULE_ACTIONS:
+    # A student in crisis or distress gets care, not tasks: decided before any
+    # side effect so no page opens and no step is added on this turn.
+    care = safety.needs_care(text)
+
+    if not retry and action not in MODULE_ACTIONS and not care:
         try:
             record = await student_record.build_record(student_id, await get_profile_dict(student_id))
             updates, requests = await record_updates.extract(text, record)
@@ -927,7 +932,7 @@ async def run_turn_stream(
     # Agentic step: a career the student says they want gets a page now
     # (validated against official job titles), started before the reply.
     page_task = None
-    goals = career_expansion.goal_phrases(text) if action not in MODULE_ACTIONS else []
+    goals = career_expansion.goal_phrases(text) if action not in MODULE_ACTIONS and not care else []
 
     if goals:
         page_task = asyncio.create_task(career_expansion.ensure_career(goals[0]))
@@ -945,7 +950,7 @@ async def run_turn_stream(
         timer.lap("career_page")
 
     try:
-        if action in MODULE_ACTIONS:
+        if action in MODULE_ACTIONS and not care:  # a care turn always takes the chat path, which adds 988
             output = await _module_reply(action, text, context)
             timer.lap("model")
         else:
@@ -981,7 +986,6 @@ async def run_turn_stream(
 
             # Safety net: crisis help is added if the model left it out, as
             # the last streamed piece so nothing on screen jumps.
-            crisis = safety.is_crisis(text)
             addition = safety.missing_help(text, reply)
 
             if addition:
@@ -990,7 +994,7 @@ async def run_turn_stream(
 
             timer.lap("reply")
 
-            extras = await _extras(context, text, reply)
+            extras = {} if care else await _extras(context, text, reply)
             timer.lap("extras")
 
             if page_task is not None and not (context.get("career_page") or {}).get("slug"):
@@ -1008,7 +1012,7 @@ async def run_turn_stream(
                 sources=context.get("sources"),
                 # Discover before recommending: no cards until we know enough,
                 # unless the student asked about a specific career.
-                allow_careers=not crisis
+                allow_careers=not care
                 and (
                     context.get("signals", MIN_SIGNALS_FOR_CAREERS) >= MIN_SIGNALS_FOR_CAREERS
                     or bool(careers_in_reply(text))
@@ -1018,9 +1022,14 @@ async def run_turn_stream(
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
 
-            if crisis:
+            if care:
                 # No buttons pulling toward plans or careers in a crisis turn.
                 output["suggested_actions"] = []
+                output["quick_replies"] = []
+                output["follow_up_question"] = ""
+                output["plan_change"] = None
+                output["open_career"] = None
+                output["careers_mentioned"] = []
             else:
                 _attach_career_page(output, context.get("career_page"))
             timer.lap("validate")
@@ -1065,14 +1074,14 @@ async def run_turn_stream(
         # Kept so evals and staff can see what was taken out, and why.
         metadata["grounding"] = output["grounding"]
 
-    if output.get("open_career"):
+    if output.get("open_career") and not care:
         metadata["open_career"] = output["open_career"]
 
     if record_changes:
         metadata["record_updates"] = record_changes
 
     # A change the counselor recommended: one tap to make it (a new version of My Path).
-    if output.get("plan_change") and not agent_actions and not record_changes:
+    if output.get("plan_change") and not care and not agent_actions and not record_changes:
         metadata["proposed_change"] = output["plan_change"]
 
     if agent_actions:
@@ -1098,7 +1107,7 @@ async def run_turn_stream(
         metadata["follow_up_question"] = ""
 
     # College questions get the colleges right in the chat, with chances and scholarships.
-    if not info_request and (
+    if not care and not info_request and (
         any(item["kind"] == "show_colleges" for item in agent_actions) or info_needs.TOPICS[0][0].search(text)
     ):
         try:
@@ -1136,7 +1145,7 @@ async def run_turn_stream(
 
     # Careers the student named that we don't have are looked up and added
     # for everyone, after the reply (never slowing it).
-    if output.get("careers_mentioned"):
+    if output.get("careers_mentioned") and not care:
         career_expansion.ensure_in_background(output["careers_mentioned"])
     timer.finish(kind, ok=True)
 
