@@ -141,3 +141,24 @@ def test_no_fold_when_the_combined_reason_would_not_fit_in_255():
             assert old not in left and left[new] == "n" * 150  # nothing cut mid-sentence, nothing lost from the waiting line
 
     asyncio.run(go())
+
+
+def test_schedule_runs_on_real_postgres_and_keeps_one_waiting_job():
+    """A real-database check: the unit tests use fakes, and schedule() once failed on
+    PostgreSQL with 'inconsistent types deduced for parameter' (text vs varchar)."""
+    from sqlalchemy import column, delete, table
+
+    jobs = table("jobs", column("kind"))
+
+    async def go():
+        async with world("a") as (app, owner, w):
+            queue = JobQueue(app)
+            await queue.schedule("test_periodic", 60)
+            await queue.schedule("test_periodic", 60)  # already waiting: no second row
+
+            async with owner() as db, db.begin():
+                n = (await db.execute(text("SELECT count(*) FROM jobs WHERE kind = 'test_periodic' AND status = 'queued'"))).scalar()
+                await db.execute(delete(jobs).where(jobs.c.kind == "test_periodic"))
+            assert n == 1
+
+    asyncio.run(go())

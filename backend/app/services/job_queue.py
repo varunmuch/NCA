@@ -76,9 +76,10 @@ class JobQueue:
         For periodic work: the job calls this after it finishes. Two workers racing may queue twice; the work is idempotent."""
         async with self.factory() as db, db.begin():
             await db.execute(
+                # One explicit type for :k; PostgreSQL otherwise infers text in one place and varchar in the other.
                 text("""INSERT INTO jobs (kind, student_id, run_after)
-                        SELECT :k, NULL, now() + make_interval(secs => :d)
-                        WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = :k AND status IN ('queued', 'running'))"""),
+                        SELECT CAST(:k AS varchar), NULL, now() + make_interval(secs => CAST(:d AS double precision))
+                        WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = CAST(:k AS varchar) AND status IN ('queued', 'running'))"""),
                 {"k": kind, "d": delay_seconds},
             )
 
