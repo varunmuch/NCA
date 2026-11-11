@@ -11,7 +11,7 @@ Keep context small: subagents return short reports, so don't ask for more; never
 
 1. **Baseline.** `SHA=$(git rev-parse --short HEAD)`. If `harness/scores/base-$SHA.json` doesn't exist and the tree is clean, run `python3 harness/eval_code.py --save base-$SHA`.
 2. **Understand.** Use the built-in Explore agent to find the code this touches and the closest existing feature to copy.
-3. **Contract (before any code).** Write `harness/contracts/<short-name>.md`:
+3. **Contract (before any code).** Only **contract-auditor** writes or changes contracts. Give it the person's feature request in their own words and have it create `harness/contracts/<short-name>.md` (never write or edit a contract yourself):
    - Goal in one sentence.
    - Done-conditions: 3–8 checkable statements ("GET /api/v1/x returns only the signed-in student's rows; a test proves student A can't read B's"). Each must be verifiable by a test, a command, or reading specific code.
    - Out of scope.
