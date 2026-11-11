@@ -1,0 +1,1 @@
+- [Phase 2 gotchas](phase2_gotchas.md) — hooks block DROP TABLE/.env.dev reads in Bash; init_db create_all means migrations must be IF NOT EXISTS

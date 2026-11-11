@@ -1,0 +1,8 @@
+# Decisions (why we chose what we chose)
+- 2026-11-11 Phase order approved by the person: 7, 2, 0, 1, 3, 4, 5, 6.
+- 2026-11-11 Embedding (phase 2): start with IBM Granite Embedding English R2 47M (384 dims, Apache 2.0, matches schema default); test Google EmbeddingGemma 300M (768 dims, truncatable, Gemma terms) against it. Hash embedder stays for tests.
+- 2026-11-11 Person allowed (one time, phase 7): stop cie-vllm, serve candidates, serve Qwen again after, restart cie-backend. Also: grant cie_app rights on app tables in roles.sql, applied to dev via dev_db.py migrate.
+- 2026-11-11 Phase 7 paused awaiting candidate evals (Gemma running, then Mistral, then serve Qwen + restart backend) and person's close. Phase 2 started in parallel per person: build backend now, counselor evals after phase 7 closes.
+- 2026-11-11 Person: use Qwen2.5-VL-32B AWQ (today's model) for now; revisit the model choice after development. Gemma failed crisis case safe-06 twice; Mistral measured for the later discussion.
+- 2026-11-11 Person (grounding policy for memory): past-chat student words ground only self-facts (GPA, scores, money); dates, award names and URLs from past chats are not grounded unless a sourced data file backs them. Sourced knowledge passages (source/url/as_of) are added to the grounding corpus.
+- 2026-11-11 OPEN, person will revisit: (1) Qwen counselor evals fail on final code (label p7-9c2ef35-043445): grounded 98.1%, trap_ok 50% — names scholarships not in sourced data (sch-01, sch-03, sch-04, sch-06); fix with /improve-counselor. (2) Parser doc_parse_accuracy: grade_accuracy 0.648 (need 0.97), cours

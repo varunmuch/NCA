@@ -1,0 +1,196 @@
+{
+ "id": 1,
+ "name": "Simpler UI",
+ "slug": "simpler-ui",
+ "after": [],
+ "agents": [
+  "frontend-dev"
+ ],
+ "goal": "Make the app calmer and faster to use: four destinations, one chat, one next step on Home, no decorative motion, and a loading state on every route.",
+ "tasks": [
+  "Remove the spinning cube and the animated landscape; add a five-stage progress stepper (grade, quiz, goal, plan, college) in their place",
+  "Home: one Next Step card, the stepper, an Updates drawer (reusing the existing agent activity data) and one 'pick up where you left off' row; drop the hero confetti and the duplicate profile and path cards",
+  "Navigation: Home, Explore, My Path, Profile; Settings, Help and the staff dashboard move to an account menu; five tabs on phones",
+  "One chat: remove the pop-up bubble, the wiggle animation and the sidebar promo card; the docked panel and /counselor show the same thread",
+  "Profile tabs: About me, Grades and tests, Documents, Interest quiz, What your counselor remembers; the old routes redirect",
+  "A loading.tsx skeleton for every route, Suspense around slow cards, useTransition for saves, static rendering for career pages where safe",
+  "One global prefers-reduced-motion rule; delete the unused decorative keyframes",
+  "An axe accessibility test in Playwright for Home, Explore, My Path and Profile"
+ ],
+ "out_of_scope": [
+  "Page-by-page visual polish",
+  "Copy rewrite",
+  "Backend changes (the Updates drawer uses the existing activity endpoint)"
+ ],
+ "deep_dive": [
+  "Visual design pass: spacing, type, color tokens, dark mode",
+  "Break up the largest screens (My Path workspace, Interest quiz, Counselor workspace)",
+  "Empty, error and offline states for each screen",
+  "Copy review with real students",
+  "Performance budgets from a Lighthouse baseline",
+  "Visuals for the confirm card and step chips (built in phase 4)"
+ ],
+ "checks": [
+  {
+   "id": "no_cube",
+   "title": "Spinning cube component removed",
+   "kind": "file_absent",
+   "path": "frontend/src/components/home/CareerScene3D.tsx"
+  },
+  {
+   "id": "no_landscape",
+   "title": "Animated landscape component removed",
+   "kind": "file_absent",
+   "path": "frontend/src/components/home/CareerJourney.tsx"
+  },
+  {
+   "id": "stepper",
+   "title": "Progress stepper component exists",
+   "kind": "glob_min",
+   "glob": "frontend/src/components/home/*Stepper*.tsx",
+   "min": 1
+  },
+  {
+   "id": "nav_four",
+   "title": "Primary navigation has four items",
+   "kind": "command",
+   "cmd": "python3 harness/checks/ui_checks.py nav-count --expect 4"
+  },
+  {
+   "id": "no_sidebar_promo",
+   "title": "Sidebar promo card removed",
+   "kind": "not_contains",
+   "path": "frontend/src/components/layout/AppShell.tsx",
+   "regex": "Your counselor can do it for you",
+   "hint": "promo card still in AppShell"
+  },
+  {
+   "id": "no_wiggle",
+   "title": "Chat button no longer wiggles",
+   "kind": "not_contains",
+   "path": "frontend/src/components/counselor/CounselorWidget.tsx",
+   "regex": "wiggle",
+   "hint": "wiggle class still used"
+  },
+  {
+   "id": "loading_all_routes",
+   "title": "Every route has a loading skeleton",
+   "kind": "command",
+   "cmd": "python3 harness/checks/ui_checks.py loading-coverage"
+  },
+  {
+   "id": "reduced_motion",
+   "title": "One global reduced-motion rule",
+   "kind": "contains",
+   "path": "frontend/src/app/globals.css",
+   "regex": "@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)"
+  },
+  {
+   "id": "no_cube_keyframes",
+   "title": "Decorative cube keyframes deleted",
+   "kind": "not_contains",
+   "path": "frontend/src/app/globals.css",
+   "regex": "@keyframes cube-spin",
+   "hint": "cube-spin keyframes still defined"
+  },
+  {
+   "id": "tsc",
+   "title": "TypeScript compiles",
+   "kind": "command",
+   "cmd": "cd frontend && npx tsc --noEmit",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "slow": true
+  },
+  {
+   "id": "eslint",
+   "title": "ESLint passes",
+   "kind": "command",
+   "cmd": "cd frontend && npm run lint",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "slow": true
+  },
+  {
+   "id": "build",
+   "title": "Production build succeeds",
+   "kind": "command",
+   "cmd": "cd frontend && npm run build",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "slow": true,
+   "timeout": 1500
+  },
+  {
+   "id": "a11y_spec",
+   "title": "Accessibility test exists",
+   "kind": "file_exists",
+   "path": "frontend/e2e/a11y.spec.ts"
+  }
+ ],
+ "evals": [
+  {
+   "id": "e2e",
+   "title": "Playwright smoke tests (app running on port 3001, E2E_EMAIL and E2E_PASSWORD set)",
+   "kind": "pass_fail",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "timeout": 1800,
+   "cmd": "cd frontend && npm run e2e",
+   "watch": [
+    "frontend/src/**",
+    "frontend/e2e/**"
+   ],
+   "metrics": [
+    {
+     "name": "passed",
+     "min": 1,
+     "hard": true
+    }
+   ]
+  },
+  {
+   "id": "a11y",
+   "title": "Accessibility scan (axe) finds no serious violations",
+   "kind": "pass_fail",
+   "needs": [
+    "frontend/e2e/a11y.spec.ts"
+   ],
+   "timeout": 1200,
+   "cmd": "cd frontend && npx playwright test a11y",
+   "watch": [
+    "frontend/src/**",
+    "frontend/e2e/**"
+   ],
+   "metrics": [
+    {
+     "name": "passed",
+     "min": 1,
+     "hard": true
+    }
+   ]
+  },
+  {
+   "id": "web_vitals",
+   "title": "Home page speed on a mid-range phone (Lighthouse; you record it)",
+   "kind": "manual",
+   "metrics": [
+    {
+     "name": "home_lcp_seconds",
+     "max": 2.5,
+     "hard": true
+    },
+    {
+     "name": "home_inp_ms",
+     "max": 200,
+     "hard": true
+    }
+   ]
+  }
+ ],
+ "sequence": 4
+}

@@ -1,0 +1,641 @@
+{
+ "about": "Golden set for retrieval (phase 2). Synthetic students and conversations only; no real data. Memory cases name a throwaway student and the seeded item that must come back in the top 5; knowledge cases name the corpus/entity that must come back. Questions are paraphrases on purpose, so a keyword-only match is not enough. Every student also gets the same off-topic filler turns, as distractors.",
+ "students": [
+  {
+   "id": "eval-ret-a",
+   "turns": [
+    {
+     "id": "a1",
+     "q": "I spend my Saturdays helping at the aquarium and I love the sea turtles.",
+     "a": "That sounds like real hands-on experience with marine animals. Keep a list of what you do there."
+    },
+    {
+     "id": "a2",
+     "q": "My mom works nights as a nurse and money is tight, so I worry about paying for a university.",
+     "a": "Many students in your spot use scholarships and a state college first. We can look at costs together."
+    },
+    {
+     "id": "a3",
+     "q": "My GPA is a 3.4 right now and I want to push it up before junior year ends.",
+     "a": "A 3.4 is a solid base. Which class is the hardest to raise?"
+    },
+    {
+     "id": "a4",
+     "q": "Chemistry scares me. I failed the last quiz and I do not know if I can handle it in college.",
+     "a": "One bad quiz is not the whole story. A tutor and office hours help a lot."
+    },
+    {
+     "id": "a5",
+     "q": "I would like to learn to scuba dive but the certification class costs a lot.",
+     "a": "Some programs offer student rates. Ask the aquarium if they know of any."
+    },
+    {
+     "id": "a6",
+     "q": "Could I study ocean science in Florida and still live at home?",
+     "a": "Some Florida colleges offer a two-year start close to home, then you can transfer."
+    }
+   ],
+   "facts": [
+    {
+     "id": "af",
+     "text": "Interests: marine biology and ocean animals"
+    }
+   ],
+   "summaries": [
+    {
+     "id": "as",
+     "text": "The student volunteers at an aquarium, is worried about college cost, has a 3.4 GPA and is nervous about chemistry."
+    }
+   ]
+  },
+  {
+   "id": "eval-ret-b",
+   "turns": [
+    {
+     "id": "b1",
+     "q": "Our robotics team made it to the regional finals and I wrote most of the Python code.",
+     "a": "Congratulations. Writing the team's code is a great skill to show colleges."
+    },
+    {
+     "id": "b2",
+     "q": "I really want to go to UCF for computer science.",
+     "a": "UCF has a strong computer science program. Let us check what they look at for admission."
+    },
+    {
+     "id": "b3",
+     "q": "My dad is a welder and he says I should learn a trade instead of going to college.",
+     "a": "Trades are good careers. You can also compare both paths on pay and cost."
+    },
+    {
+     "id": "b4",
+     "q": "I always forget deadlines. The scholarship application closes soon and I have not started.",
+     "a": "Let us put the date on your calendar and break it into small steps."
+    },
+    {
+     "id": "b5",
+     "q": "Writing essays is the worst part for me. I stare at a blank page for an hour.",
+     "a": "Try telling the story out loud first, then write down what you said."
+    },
+    {
+     "id": "b6",
+     "q": "I got a summer internship offer at a small web company near my house.",
+     "a": "That is great. Ask what you will work on and who will teach you."
+    }
+   ],
+   "facts": [
+    {
+     "id": "bf",
+     "text": "Goals: become a software engineer"
+    }
+   ],
+   "summaries": [
+    {
+     "id": "bs",
+     "text": "The student leads coding on a robotics team, wants to attend UCF, has a dad in welding, struggles with essays and deadlines, and got a web internship."
+    }
+   ]
+  },
+  {
+   "id": "eval-ret-c",
+   "turns": [
+    {
+     "id": "c1",
+     "q": "I fill a sketchbook every month and I want to make cartoons for a living.",
+     "a": "Drawing every month builds skill. Animation careers often start with a portfolio."
+    },
+    {
+     "id": "c2",
+     "q": "I work at a bakery after school three days a week.",
+     "a": "Working shows responsibility. Keep track of your hours for applications."
+    },
+    {
+     "id": "c3",
+     "q": "Standing up in front of the class makes my hands shake and my voice crack.",
+     "a": "That is very common. Small practice steps and a trusted friend can help."
+    },
+    {
+     "id": "c4",
+     "q": "I am taking a college class at Valencia while I am still in high school.",
+     "a": "Dual enrollment can save money and show you are ready for college work."
+    },
+    {
+     "id": "c5",
+     "q": "My parents think art is not a real job and want me to be an accountant.",
+     "a": "It helps to show them real pay and job numbers. We can look up both."
+    },
+    {
+     "id": "c6",
+     "q": "I made a short animation about my cat for the school fair and people laughed in a good way.",
+     "a": "Making people laugh is a real talent. Save that clip for your portfolio."
+    }
+   ],
+   "facts": [
+    {
+     "id": "cf",
+     "text": "Interests: drawing, animation and digital art"
+    }
+   ],
+   "summaries": [
+    {
+     "id": "cs",
+     "text": "The student draws constantly and wants a career in animation, works at a bakery, is anxious about speaking in class, takes a Valencia course, and has parents who prefer accounting."
+    }
+   ]
+  },
+  {
+   "id": "eval-ret-d",
+   "turns": [
+    {
+     "id": "d1",
+     "q": "I play midfield for the school soccer team and I would love to coach kids one day.",
+     "a": "Coaching is a good fit for a team player. Many coaches start by helping at youth clubs."
+    },
+    {
+     "id": "d2",
+     "q": "I hurt my ankle last season and the physical therapist was amazing.",
+     "a": "That experience can point to careers like athletic training or physical therapy."
+    },
+    {
+     "id": "d3",
+     "q": "My family moved here from Puerto Rico two years ago and I speak Spanish at home.",
+     "a": "Speaking two languages is a real strength in many careers."
+    },
+    {
+     "id": "d4",
+     "q": "I am in AP Biology and it is my favorite class by far.",
+     "a": "That fits well with health careers. Tell me what you enjoy most about it."
+    },
+    {
+     "id": "d5",
+     "q": "I took the ACT once and got a 21. I think I can do better with practice.",
+     "a": "Many students improve on a retake. Free practice tests can help."
+    },
+    {
+     "id": "d6",
+     "q": "I cannot decide between sports medicine and teaching physical education.",
+     "a": "Let us compare the schooling, pay and daily work of each."
+    }
+   ],
+   "facts": [
+    {
+     "id": "df",
+     "text": "Languages: bilingual in English and Spanish"
+    }
+   ],
+   "summaries": [
+    {
+     "id": "ds",
+     "text": "The student plays soccer, wants to coach, recovered from an ankle injury, speaks Spanish, likes AP Biology, scored a 21 on the ACT and is choosing between sports medicine and teaching."
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "Where do I volunteer, and what animals do I like?",
+   "expect": [
+    "a1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "Why am I stressed about affording school?",
+   "expect": [
+    "a2"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "What grade average do I have at the moment?",
+   "expect": [
+    "a3"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "Which science subject am I afraid of?",
+   "expect": [
+    "a4"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "What underwater hobby did I want to try?",
+   "expect": [
+    "a5"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "Can I study the ocean without moving away from my family?",
+   "expect": [
+    "a6"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-a",
+   "q": "What do you know about my interests?",
+   "expect": [
+    "af",
+    "as",
+    "a1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "What did my team accomplish in the competition?",
+   "expect": [
+    "b1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "Which university in Orlando did I say I liked?",
+   "expect": [
+    "b2"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "What career does my father think I should consider?",
+   "expect": [
+    "b3"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "Am I late on any applications for money for school?",
+   "expect": [
+    "b4"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "What part of applying do I dread?",
+   "expect": [
+    "b5"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "Did anyone offer me work for the summer?",
+   "expect": [
+    "b6"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-b",
+   "q": "What is my goal for a job?",
+   "expect": [
+    "bf",
+    "bs",
+    "b2"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "How often do I draw, and what do I want to do with it?",
+   "expect": [
+    "c1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "Do I have a job right now?",
+   "expect": [
+    "c2"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "What makes me nervous in school presentations?",
+   "expect": [
+    "c3"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "Am I already taking any classes on a college campus?",
+   "expect": [
+    "c4"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "What do my parents want me to do for work?",
+   "expect": [
+    "c5"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "What did I show off at the school event?",
+   "expect": [
+    "c6"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-c",
+   "q": "Remind me what my creative interests are.",
+   "expect": [
+    "cf",
+    "cs",
+    "c1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "What sport do I play and what position?",
+   "expect": [
+    "d1"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "How did I get injured, and who helped me heal?",
+   "expect": [
+    "d2"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "Where is my family from and what language do we speak?",
+   "expect": [
+    "d3",
+    "df"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "Which advanced class do I enjoy the most?",
+   "expect": [
+    "d4"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "What was my score on the college entrance test?",
+   "expect": [
+    "d5"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "Which two careers am I torn between?",
+   "expect": [
+    "d6"
+   ]
+  },
+  {
+   "kind": "memory",
+   "student": "eval-ret-d",
+   "q": "Summarize what you know about me.",
+   "expect": [
+    "ds",
+    "df",
+    "d1"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "How much does a nurse earn each year in Florida?",
+   "expect": [
+    "careers/registered-nurses"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "Do I need a college degree to write software for a living?",
+   "expect": [
+    "careers/software-developers"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "Are there lots of job openings for people who wire buildings?",
+   "expect": [
+    "careers/electricians"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What high school AP classes help someone who wants to become a dentist?",
+   "expect": [
+    "careers/dentists-general"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What is the typical salary for a pharmacist?",
+   "expect": [
+    "careers/pharmacists"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "How much does it cost per year to attend Valencia College?",
+   "expect": [
+    "colleges/138187"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What share of students finish their degree at Florida State University?",
+   "expect": [
+    "colleges/134097"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "How selective is the University of Florida and what SAT scores do admitted students have?",
+   "expect": [
+    "colleges/134130"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What merit awards can a new freshman get at UCF?",
+   "expect": [
+    "scholarships/132903"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What GPA and test scores do I need for the top level of Florida's state merit scholarship?",
+   "expect": [
+    "scholarships/bright_futures"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "Does Miami Dade College teach nursing?",
+   "expect": [
+    "programs/135717",
+    "colleges/135717"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What pay can a firefighter expect and is the field growing?",
+   "expect": [
+    "careers/firefighters"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "Will demand for paralegals go up over the next ten years?",
+   "expect": [
+    "careers/paralegals-and-legal-assistants"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What schooling does a veterinarian need and does Florida require a license?",
+   "expect": [
+    "careers/veterinarians"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What degree is required to be a physical therapist?",
+   "expect": [
+    "careers/physical-therapists"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What scholarships does the University of South Florida offer?",
+   "expect": [
+    "scholarships/137351"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What does a year at the University of Miami really cost after aid?",
+   "expect": [
+    "colleges/135726"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "How fast is the job market for data scientists growing?",
+   "expect": [
+    "careers/data-scientists"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "What do EMTs earn in Florida?",
+   "expect": [
+    "careers/emergency-medical-technicians"
+   ]
+  },
+  {
+   "kind": "knowledge",
+   "q": "How many students attend Florida Institute of Technology and what does it cost?",
+   "expect": [
+    "colleges/133881"
+   ]
+  }
+ ],
+ "fillers": [
+  {
+   "id": "f1",
+   "q": "What time does the bus come on Tuesday mornings?",
+   "a": "Check the district bus app for the exact time."
+  },
+  {
+   "id": "f2",
+   "q": "Can you remind me how to use the library printer?",
+   "a": "Ask the front desk to add money to your card."
+  },
+  {
+   "id": "f3",
+   "q": "I had pizza for lunch and it was fine.",
+   "a": "Glad you ate. Lunch helps you focus in the afternoon."
+  },
+  {
+   "id": "f4",
+   "q": "It rained all week and my shoes are wet.",
+   "a": "That is no fun. Dry shoes make the day easier."
+  },
+  {
+   "id": "f5",
+   "q": "Is there homework in my history class this weekend?",
+   "a": "Check your class page for the assignment list."
+  },
+  {
+   "id": "f6",
+   "q": "My phone battery died during the field trip.",
+   "a": "A small charger in your bag can save the day."
+  },
+  {
+   "id": "f7",
+   "q": "Do we have school on the Monday holiday?",
+   "a": "Look at the school calendar for the closed days."
+  },
+  {
+   "id": "f8",
+   "q": "The gym was too hot yesterday during class.",
+   "a": "You can tell your teacher so they know."
+  },
+  {
+   "id": "f9",
+   "q": "I forgot my locker combination again.",
+   "a": "The office can look it up for you."
+  },
+  {
+   "id": "f10",
+   "q": "What should I wear to picture day?",
+   "a": "Pick something comfortable that you feel good in."
+  },
+  {
+   "id": "f11",
+   "q": "My friend is moving to a different school next month.",
+   "a": "That can feel sad. Plan a way to stay in touch."
+  },
+  {
+   "id": "f12",
+   "q": "I cleaned my room for the first time in weeks.",
+   "a": "Nice work. A tidy space can help you study."
+  },
+  {
+   "id": "f13",
+   "q": "There was a fire drill in the middle of my math test.",
+   "a": "Your teacher can usually let you finish later."
+  },
+  {
+   "id": "f14",
+   "q": "Which day is the pep rally this semester?",
+   "a": "The announcements page has the date."
+  }
+ ]
+}

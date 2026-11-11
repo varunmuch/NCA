@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
-from app.core.llm import LLMError, chat_json
+from app.core.llm import LLMError, background_json
 from app.db.models import CareerPlan, ProgressTask, ProgressTimeline
 from app.services import agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, student_record, text_clean
 from app.services.context_service import build_context, college_text, context_block, grounding_corpus, target_majors
@@ -508,7 +508,7 @@ async def _generate_content(
     )
 
     _progress("Writing your next steps for this month")
-    raw = await chat_json(
+    raw = await background_json(
         [
             {"role": "system", "content": system},
             {"role": "user", "content": "\n\n".join(request_lines)},
@@ -691,7 +691,7 @@ async def _build_pathway(
         return cleaned
 
     career = career_catalog.get_career(slug) or {}
-    raw = await chat_json(
+    raw = await background_json(
         [
             {
                 "role": "system",

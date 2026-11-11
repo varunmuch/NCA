@@ -26,13 +26,14 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
-from app.core.llm import LLMError, chat_completion, chat_json, chat_stream, llm_calls
+from app.core.llm import LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
 from app.services import agent, career_catalog, career_expansion, college_match, info_needs, grounding, major_agent, record_updates, safety, school_courses, service_hours, student_record
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
-from app.services.context_service import build_context, context_block, grounding_corpus, target_majors
+from app.memory import service as memory_service
+from app.services.context_service import build_context, context_block, grounding_corpus, recalled_corpus, target_majors
 from app.services.conversation_service import (
     DEFAULT_TITLE,
     add_message,
@@ -309,6 +310,7 @@ def _validate_output(
     corpus: str | None = None,
     sources: list[dict] | None = None,
     allow_careers: bool = True,
+    recalled: str = "",
 ) -> dict:
     """
     Check everything the model proposed. With a corpus (the streamed chat
@@ -327,7 +329,7 @@ def _validate_output(
     if corpus is not None:
         # Every catalog career, not only this turn's sources: a figure given
         # for any named career must be that career's own.
-        reply, removed = grounding.ground_reply(reply, corpus, list(career_catalog.career_scopes()))
+        reply, removed = grounding.ground_reply(reply, corpus, list(career_catalog.career_scopes()), recalled=recalled)
         output = {**output, "career_suggestions": careers_in_reply(reply) if allow_careers else []}
 
     known = {source["id"]: source for source in sources or []}
@@ -903,7 +905,7 @@ async def run_turn_stream(
 
         timer.lap("record_update")
 
-    context = await build_context(student_id, conversation, text)
+    context = await build_context(student_id, conversation, text, memory=True)
     timer.lap("context")
 
     # The floating counselor knows the page it was opened on.
@@ -1002,6 +1004,7 @@ async def run_turn_stream(
                 text,
                 context["candidates"],
                 corpus=grounding_corpus(context, text),
+                recalled=recalled_corpus(context),
                 sources=context.get("sources"),
                 # Discover before recommending: no cards until we know enough,
                 # unless the student asked about a specific career.
@@ -1126,6 +1129,10 @@ async def run_turn_stream(
 
     refreshed = await get_owned_conversation(student_id, conversation.id)
     timer.lap("save")
+
+    # Memory: log what was retrieved, then index this turn. Best effort; a problem here never fails the reply.
+    await memory_service.record_recall(student_id, assistant_message.id, context)
+    await memory_service.index_turn(student_id, conversation.id, user_message, assistant_message)
 
     # Careers the student named that we don't have are looked up and added
     # for everyone, after the reply (never slowing it).
@@ -1267,7 +1274,7 @@ async def summarize_if_needed(conversation_id: str) -> None:
         )
 
         try:
-            summary = await chat_completion(
+            summary = await background_completion(
                 [
                     {
                         "role": "system",
@@ -1300,3 +1307,6 @@ async def summarize_if_needed(conversation_id: str) -> None:
         conversation.summary = summary.strip()
         conversation.summarized_through_message_id = older[-1].id
         await db.commit()
+        student_id, new_summary = conversation.student_id, conversation.summary
+
+    await memory_service.index_summary(student_id, conversation_id, new_summary)

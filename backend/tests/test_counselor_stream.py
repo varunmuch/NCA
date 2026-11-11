@@ -48,7 +48,7 @@ def fake_turn(monkeypatch):
         saved.append({"role": role, "content": content, "metadata": metadata or {}})
         return message
 
-    async def build_context(student_id, conversation, text):
+    async def build_context(student_id, conversation, text, **kwargs):
         return dict(CONTEXT)
 
     async def add_facts(student_id, facts, **kwargs):

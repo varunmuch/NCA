@@ -122,7 +122,7 @@ def test_crisis_turns_get_help_and_no_career_cards(monkeypatch):
         saved.append({"role": role, "content": content, "metadata": metadata or {}})
         return SimpleNamespace(id=len(saved), role=role, content=content, metadata_json=metadata or {}, created_at=None)
 
-    async def build_context(*args):
+    async def build_context(*args, **kwargs):
         return {"name": "", "profile": {}, "facts": [], "profile_text": "", "documents_text": "", "past_text": "",
                 "plan_text": "", "conversation_summary": "", "candidates_text": "", "candidates": [], "turns": [], "signals": 5}
 

@@ -22,6 +22,7 @@ import type {
   EarlierAnswer,
   HomeSummary,
   MeResponse,
+  MemoryList,
   PlanDetail,
   PlanStreamEvent,
   QuickPath,
@@ -176,6 +177,27 @@ export const api = {
     }),
 
   deleteFact: (id: number) => request(`/me/facts/${id}`, { method: "DELETE" }),
+
+  memory: (opts: { limit?: number; before?: string | null; includeSuperseded?: boolean } = {}) => {
+    const q = new URLSearchParams();
+    if (opts.limit) q.set("limit", String(opts.limit));
+    if (opts.before) q.set("before", opts.before);
+    if (opts.includeSuperseded === false) q.set("include_superseded", "false");
+    const qs = q.toString();
+    return request<MemoryList>(`/me/memory${qs ? `?${qs}` : ""}`);
+  },
+
+  forgetMemory: (id: number) =>
+    request<{ status: string }>(`/me/memory/${id}`, { method: "DELETE" }),
+
+  forgetAllMemory: () =>
+    request<{ status: string; count: number }>("/me/memory", { method: "DELETE" }),
+
+  pauseMemory: () => request<{ enabled: boolean }>("/me/memory/pause", { method: "POST" }),
+
+  resumeMemory: () => request<{ enabled: boolean }>("/me/memory/resume", { method: "POST" }),
+
+  exportMemory: () => request<{ enabled: boolean; count: number; memories: unknown[] }>("/me/memory/export"),
 
   conversations: () =>
     request<{ conversations: ConversationSummary[] }>("/me/conversations"),

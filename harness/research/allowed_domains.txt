@@ -1,0 +1,15 @@
+# Sites the research agent may READ in full (fetch_content). One per line.
+#   .gov        = any domain ending in .gov (federal and state government)
+#   example.org = that domain and its subdomains
+# Search results can come from anywhere; only these can become sourced facts.
+# Only you edit this file. Add a domain when you trust it as an official source.
+.gov
+.edu
+.k12.fl.us
+fldoe.org
+floridashines.org
+collegeboard.org
+act.org
+onetonline.org
+careeronestop.org
+commonapp.org

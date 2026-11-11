@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
@@ -12,7 +13,11 @@ from app.core.config import get_allowed_origins
 from app.core.security import require_auth_bridge
 from app.services import account_service
 from app.services.auth_service import bootstrap_google_identity
+from app.core.database import AsyncSessionLocal
 from app.core.llm import warm_up
+from app.memory import service as memory_service
+from app.memory import worker as memory_worker
+from app.memory.embedding import get_embedder
 from app.services.counselor_service import SYSTEM_PROMPT
 from app.services import agent
 from app.services.document_service import resume_interrupted
@@ -83,6 +88,13 @@ if not allowed_origins:
     )
 
 
+async def _warm_embedder() -> None:
+    try:
+        await get_embedder().embed(["warm up"])
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Embedder did not load: error=%s; memory falls back to keyword search", type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Background counselor jobs don't survive a restart; say so on Home.
@@ -92,9 +104,17 @@ async def lifespan(_app: FastAPI):
     # Wake the model and cache the fixed system prompt in the background,
     # so startup isn't blocked while vLLM is still loading.
     warm = asyncio.create_task(warm_up(SYSTEM_PROMPT))
+    # Memory: the embedding worker (a durable queue, one student per job), and the model
+    # loaded in the background so the first chat turn does not wait for it.
+    background = []
+    if memory_service.enabled() and os.getenv("CIE_WORKER", "1") != "0":
+        background.append(memory_worker.start(AsyncSessionLocal))
+        background.append(asyncio.create_task(_warm_embedder()))
     yield
     resume.cancel()
     warm.cancel()
+    for task in background:
+        task.cancel()
 
 
 app = FastAPI(

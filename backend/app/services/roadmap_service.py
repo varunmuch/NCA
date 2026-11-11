@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
-from app.core.llm import chat_json
+from app.core.llm import background_json
 from app.services import pathways, text_clean
 from app.services import plan_stages
 from app.db.models import CareerRoadmap, ProgressTimeline
@@ -400,7 +400,7 @@ async def generate_roadmap(student_id: str, slug: str) -> dict:
     context = await build_context(student_id, None, career["title"])
     found = await pathways.candidates(slug)
 
-    raw = await chat_json(
+    raw = await background_json(
         [
             {
                 "role": "system",

@@ -1,0 +1,15 @@
+# Fallback profile: today's model, copied exactly from the previous infra/run-vllm.sh
+name: qwen2.5-vl-32b-awq
+hf_id: Qwen/Qwen2.5-VL-32B-Instruct-AWQ
+vllm_image: vllm/vllm-openai:latest   # pinning is the person's deep-dive item (infra/BASELINE.md records vLLM 0.28.0)
+served_name: cie-vl
+quantization: awq
+max_model_len: 16384
+gpu_memory_utilization: 0.88
+extra_args:
+  - "--dtype"
+  - "auto"
+  - "--trust-remote-code"
+chars_per_token: null                 # measured later by a script on sample student text; the old fixed value was 3.5
+license: "Apache 2.0 per Qwen2.5-VL family; UNVERIFIED for this AWQ build (no license file in the local HF cache)"
+notes: "Measured baseline in infra/BASELINE.md: ~35.1 GB GPU, text and image inference pass."

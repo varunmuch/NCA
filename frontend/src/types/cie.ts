@@ -854,3 +854,25 @@ export type ServiceHours = {
   places: ServicePlace[];
   retrieved: string;
 };
+
+export type MemoryKind = "turn" | "summary" | "fact";
+
+export type MemoryItem = {
+  id: number;
+  kind: MemoryKind;
+  label: string;
+  /** "superseded" means an older version, kept as history and never used. */
+  status: "active" | "superseded";
+  text: string;
+  occurred_at: string;
+  conversation_id: string | null;
+  replaced_by: number | null;
+  pinned: boolean;
+};
+
+export type MemoryList = {
+  enabled: boolean;
+  items: MemoryItem[];
+  /** Pass as `before` to load the next page; null when there is no more. */
+  next_before: string | null;
+};

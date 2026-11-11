@@ -70,6 +70,11 @@ SAFETY = re.compile(r"\b(?:988|911|741741)\b|crisis|lifeline|hotline|emergency",
 # Figures that belong to one career and are checked against its source.
 SCOPED_KINDS = ("money", "percent")
 
+# What recalled past-chat words (the student's own, from earlier conversations)
+# may ground: numbers about the student themselves. Never a deadline, an award
+# name or a link, which must come from sourced data or this conversation.
+RECALLED_KINDS = ("money", "percent", "gpa")
+
 NOTE = (
     "I left out a number or name I couldn't verify. For current figures, "
     "your school counselor or an official site like bls.gov or studentaid.gov can help."
@@ -131,7 +136,13 @@ def career_pattern(title: str) -> re.Pattern:
     return re.compile(rf"\b{re.escape(lowered[:-1] if lowered.endswith('s') else lowered)}")
 
 
-def _is_grounded(claim: dict, corpus: str, corpus_index: set, scoped_index: set | None) -> bool:
+def _is_grounded(
+    claim: dict,
+    corpus: str,
+    corpus_index: set,
+    scoped_index: set | None,
+    recalled_index: set | None = None,
+) -> bool:
     kind = claim["kind"]
 
     if kind == "url":
@@ -150,21 +161,28 @@ def _is_grounded(claim: dict, corpus: str, corpus_index: set, scoped_index: set 
     if scoped_index is not None and kind in SCOPED_KINDS:
         return (kind, value_of(claim)) in scoped_index
 
-    return (kind, value_of(claim)) in corpus_index
+    if (kind, value_of(claim)) in corpus_index:
+        return True
+
+    return bool(recalled_index) and kind in RECALLED_KINDS and (kind, value_of(claim)) in recalled_index
 
 
 def ungrounded_claims(
     text: str,
     corpus: str,
     scopes: list[tuple[str, str]] | None = None,
+    recalled: str = "",
 ) -> list[dict]:
     """
     Claims in text that the corpus doesn't support. scopes = [(career
     title, that career's source text)]: pay and percentages near a career's
-    name must match that career's source.
+    name must match that career's source. recalled = the student's words from
+    earlier chats: consulted only for RECALLED_KINDS, and never for a figure
+    that is checked against a career's source.
     """
 
     corpus_index = index_claims(corpus)
+    recalled_index = index_claims(recalled) if recalled else None
     patterns = [(career_pattern(title), index_claims(source)) for title, source in scopes or []]
     lowered = text.lower()
     unsupported = []
@@ -194,7 +212,7 @@ def ungrounded_claims(
             if about:
                 scoped_index = set().union(*(patterns[index][1] for index in about))
 
-        if not _is_grounded(claim, corpus, corpus_index, scoped_index):
+        if not _is_grounded(claim, corpus, corpus_index, scoped_index, recalled_index):
             unsupported.append(claim)
 
     return unsupported
@@ -206,13 +224,14 @@ def ground_reply(
     scopes: list[tuple[str, str]] | None = None,
     *,
     note: bool = True,
+    recalled: str = "",
 ) -> tuple[str, list[dict]]:
     """
     The reply without sentences that carry ungrounded claims, plus the
     claims removed. Unchanged when every claim is supported.
     """
 
-    removed = ungrounded_claims(reply, corpus, scopes)
+    removed = ungrounded_claims(reply, corpus, scopes, recalled)
 
     if not removed:
         return reply, []

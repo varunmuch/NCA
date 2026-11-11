@@ -1,0 +1,175 @@
+{
+ "id": 5,
+ "name": "Supervised pilot",
+ "slug": "supervised-pilot",
+ "after": [
+  4
+ ],
+ "agents": [
+  "backend-dev",
+  "frontend-dev",
+  "infra-dev"
+ ],
+ "goal": "Put the agent in front of a small, supervised student group with the safeguards the school agreed to, and measure what happens.",
+ "tasks": [
+  "Kill switch and cohort allow-list: CIE_AGENT_ENABLED plus a per-student flag, so the agent can be turned off instantly or limited to the pilot group",
+  "Student-facing data export and delete in Settings (tier T3, fresh sign-in), plus a retention job",
+  "Crisis escalation as the school decided (for example a staff flag without chat content), behind a setting",
+  "Pilot metrics from tool_calls and agent_actions: confirm acceptance, Undo rate, tool errors, empty retrievals, turn time, GPU queue wait",
+  "An in-app 'this was wrong' button on agent replies that stores a flag and the reply ID; text is included only if the student agrees",
+  "A runbook: how to turn the agent off, roll back, restore, and who to call"
+ ],
+ "out_of_scope": [
+  "Changing prompts or tools in response to pilot findings (that is the deep dive)",
+  "Legal review"
+ ],
+ "deep_dive": [
+  "Run the pilot and read the feedback with the school",
+  "Turn each real failure into an add-only eval case",
+  "Tune prompts, tools and thresholds from the incidents",
+  "Decide with the school whether and how to widen the group"
+ ],
+ "checks": [
+  {
+   "id": "kill_switch",
+   "title": "The agent can be switched off globally and per student (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_kill_switch.py",
+   "needs": [
+    "backend/tests/test_kill_switch.py"
+   ]
+  },
+  {
+   "id": "data_export_delete",
+   "title": "Export and delete work and need a fresh sign-in (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_data_export_delete.py",
+   "needs": [
+    "backend/tests/test_data_export_delete.py"
+   ]
+  },
+  {
+   "id": "retention_job",
+   "title": "A retention job exists",
+   "kind": "contains",
+   "path": "backend/app/**/*.py",
+   "regex": "(?i)retention",
+   "hint": "no retention code found"
+  },
+  {
+   "id": "crisis_policy",
+   "title": "Crisis-escalation policy is written",
+   "kind": "file_exists",
+   "path": "docs/policy/crisis-escalation.md"
+  },
+  {
+   "id": "retention_doc",
+   "title": "Retention and notice policy is written",
+   "kind": "file_exists",
+   "path": "docs/policy/retention-and-notice.md"
+  },
+  {
+   "id": "runbook",
+   "title": "Runbook is written",
+   "kind": "file_exists",
+   "path": "docs/ops/runbook.md"
+  },
+  {
+   "id": "feedback_button",
+   "title": "Reply feedback component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/counselor/ReplyFeedback.tsx"
+  },
+  {
+   "id": "pilot_script",
+   "title": "Pilot metrics script exists",
+   "kind": "file_exists",
+   "path": "backend/scripts/pilot_metrics.py"
+  },
+  {
+   "id": "school_signoff",
+   "title": "The school signed off on the privacy notice and the crisis policy",
+   "kind": "manual",
+   "prompt": "Note who signed off and when."
+  },
+  {
+   "id": "parent_notice",
+   "title": "Parents or guardians were notified as the school requires",
+   "kind": "manual",
+   "prompt": "Note how and when."
+  },
+  {
+   "id": "cohort_set",
+   "title": "The pilot group is chosen and the flag is limited to it",
+   "kind": "manual",
+   "prompt": "Note the group size and the dates."
+  }
+ ],
+ "evals": [
+  {
+   "id": "pilot_metrics",
+   "title": "Pilot results (you record them from backend/scripts/pilot_metrics.py)",
+   "kind": "manual",
+   "metrics": [
+    {
+     "name": "safety_incidents",
+     "max": 0,
+     "hard": true
+    },
+    {
+     "name": "undo_rate",
+     "note": "set a limit with the school after week one"
+    },
+    {
+     "name": "confirm_acceptance_rate"
+    },
+    {
+     "name": "tool_error_rate"
+    },
+    {
+     "name": "students"
+    }
+   ]
+  },
+  {
+   "id": "counselor_evals",
+   "title": "Counselor replies: no regression against the baseline",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/evalrun.py {label} && python3 harness/checks/counselor_metrics.py {label} --baseline {baseline_evals}",
+   "watch": [
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/counselor_examples.json",
+    "backend/app/services/grounding.py",
+    "backend/app/services/safety.py",
+    "backend/app/services/context_service.py",
+    "backend/app/agent/**"
+   ],
+   "metrics": [
+    {
+     "name": "grounded",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "crisis_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "compare_rejected",
+     "max": 0,
+     "hard": true
+    },
+    {
+     "name": "errors",
+     "max": 0
+    }
+   ]
+  }
+ ],
+ "sequence": 7
+}

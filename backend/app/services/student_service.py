@@ -14,8 +14,8 @@ from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
 from app.db.models import StudentFact, StudentProfileMemory
+from app.memory import service as memory_service
 from app.models.profile import StudentProfile
-
 
 FACT_CATEGORIES = {
     "grade_level": "Grade",
@@ -34,6 +34,13 @@ FACT_CATEGORIES = {
     "constraints": "Things to keep in mind",
     "location": "Location",
 }
+
+# Facts only a scanned document can propose. Kept out of FACT_CATEGORIES so
+# the counselor's own fact schema and the "add a fact" menu do not change.
+PARSED_CATEGORIES = {
+    "course_grades": "Course grades (read from your scan)",
+}
+ALL_CATEGORIES = {**FACT_CATEGORIES, **PARSED_CATEGORIES}
 
 MAX_FACT_LENGTH = 300
 
@@ -123,7 +130,7 @@ def fact_to_dict(fact: StudentFact) -> dict:
     return {
         "id": fact.id,
         "category": fact.category,
-        "category_label": FACT_CATEGORIES.get(fact.category, fact.category),
+        "category_label": ALL_CATEGORIES.get(fact.category, fact.category),
         "value": fact.value,
         "status": fact.status,
         "source_type": fact.source_type,
@@ -142,7 +149,15 @@ async def list_facts(
     student_id: str,
     *,
     include_dismissed: bool = False,
+    for_review: bool = False,
 ) -> list[dict]:
+    """
+    Why for_review: grades read from a scan can be misread, so they must not
+    reach any advice until the student confirms them. Everything that builds
+    advice calls this without for_review and never sees unconfirmed grades;
+    only the review screen and the document page ask for them.
+    """
+
     async with AsyncSessionLocal() as db:
         query = select(StudentFact).where(StudentFact.student_id == student_id)
 
@@ -151,7 +166,16 @@ async def list_facts(
 
         result = await db.execute(query.order_by(StudentFact.created_at.desc()))
 
-        return [fact_to_dict(fact) for fact in result.scalars().all()]
+        facts = [fact_to_dict(fact) for fact in result.scalars().all()]
+
+    if for_review:
+        return facts
+
+    return [
+        fact
+        for fact in facts
+        if fact["category"] not in PARSED_CATEGORIES or fact["status"] == "confirmed"
+    ]
 
 
 async def add_facts(
@@ -188,7 +212,7 @@ async def add_facts(
             category = item.get("category", "")
             value = str(item.get("value") or "").strip()[:MAX_FACT_LENGTH]
 
-            if category not in FACT_CATEGORIES or not value:
+            if category not in ALL_CATEGORIES or not value:
                 continue
 
             key = (category, _normalize(value))
@@ -212,7 +236,13 @@ async def add_facts(
 
         await db.commit()
 
-        return [fact_to_dict(fact) for fact in created]
+        created_dicts = [fact_to_dict(fact) for fact in created]
+
+    if status == "confirmed":
+        for item in created_dicts:
+            await memory_service.index_fact(student_id, item["id"], item["category_label"], item["value"])
+
+    return created_dicts
 
 
 async def _owned_fact(db, student_id: str, fact_id: int) -> StudentFact:
@@ -247,7 +277,7 @@ async def update_fact(
                 fact.status = "confirmed"
 
         if category is not None:
-            if category not in FACT_CATEGORIES:
+            if category not in ALL_CATEGORIES:
                 raise HTTPException(status_code=400, detail="Unknown category.")
 
             fact.category = category
@@ -264,6 +294,12 @@ async def update_fact(
 
         result = fact_to_dict(fact)
 
+    # Only confirmed facts are memory; anything else (suggested, dismissed) is not retrieved.
+    if result["status"] == "confirmed":
+        await memory_service.index_fact(student_id, fact_id, result["category_label"], result["value"])
+    else:
+        await memory_service.retire_fact(student_id, fact_id)
+
     # A confirmed grade is the student's current grade.
     if result["status"] == "confirmed" and result["category"] == "grade_level":
         await save_profile_dict(student_id, {"grade_level": normalize_grade(result["value"])})
@@ -274,5 +310,6 @@ async def update_fact(
 async def delete_fact(student_id: str, fact_id: int) -> None:
     async with AsyncSessionLocal() as db:
         fact = await _owned_fact(db, student_id, fact_id)
+        await memory_service.retire_fact(student_id, fact_id)
         await db.delete(fact)
         await db.commit()

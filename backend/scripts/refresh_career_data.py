@@ -426,6 +426,10 @@ def build(args: argparse.Namespace) -> None:
     OUTPUT.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     print(f"\nwrote {OUTPUT.relative_to(BACKEND)}")
 
+    from scripts.build_knowledge_index import reindex_after_refresh
+
+    reindex_after_refresh()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

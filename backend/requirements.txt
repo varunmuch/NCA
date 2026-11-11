@@ -37,3 +37,7 @@ uvloop==0.22.1
 watchfiles==1.2.0
 websockets==17.1
 openpyxl==3.1.5
+
+# Local scan parser (phase 7). Install torch CPU-only first: pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+docling==2.150.0
+sentence-transformers==6.2.0

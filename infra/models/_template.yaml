@@ -1,0 +1,12 @@
+# One file per candidate model; infra/run-vllm.sh <name> reads it (built in phase 7).
+# Verify EVERY value against the model card and the vLLM docs for YOUR vLLM version: flags change between versions.
+name: gemma3-12b              # the profile name you pass to run-vllm.sh
+hf_id: ""                     # the Hugging Face model id
+served_name: cie-vl           # keep this name: the backend config and the harness look for it (it is a legacy name)
+quantization: null            # none, awq, fp8, ... (Mistral Small 3.2 24B needs an 8-bit or 4-bit build on a 40 GB card)
+max_model_len: 16384
+gpu_memory_utilization: 0.88
+extra_args: []                # model-specific vLLM flags from the model card
+chars_per_token: null         # measured by a script on real student text; llm.py reads it instead of a fixed 3.5
+license: ""                   # the license name AND whether you read its use terms for school use
+notes: ""

@@ -1,0 +1,21 @@
+# Candidate profile; served by infra/run-vllm.sh mistral-small-3.2-24b
+name: mistral-small-3.2-24b
+hf_id: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+vllm_image: vllm/vllm-openai:latest   # card requires vLLM >= 0.9.1 (mistral_common >= 1.6.2); pinning is the person's deep-dive item
+served_name: cie-vl
+quantization: fp8                     # UNVERIFIED (guess): vLLM on-the-fly FP8 of the bf16 weights; may not fit during load (bf16 is ~55 GB). The RedHatAI FP8 build could not be confirmed (HF returned 401).
+max_model_len: 16384
+gpu_memory_utilization: 0.88          # UNVERIFIED (guess)
+extra_args:                           # from the model card, verified
+  - "--tokenizer_mode"
+  - "mistral"
+  - "--config_format"
+  - "mistral"
+  - "--load_format"
+  - "mistral"
+# Left out on purpose: --tool-call-parser mistral and --enable-auto-tool-choice (we use guided JSON);
+# --tensor-parallel-size 2 (we have one GPU);
+# --limit-mm-per-prompt '{"image":10}' is an option if image inputs are ever needed.
+chars_per_token: 4.162                 # measured later by a script on sample student text; do not guess
+license: "apache-2.0 (per model card; use terms not yet reviewed for school use)"
+notes: "Card recommends temperature 0.15. ~55 GB in bf16, so one 40 GB card needs a quantized build."

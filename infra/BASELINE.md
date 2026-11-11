@@ -19,3 +19,11 @@ Observed
 - Image inference: PASS
 - OpenAI-compatible endpoint: PASS
 - CUDA OOM: No
+
+Serving a candidate
+- List profiles: ./infra/run-vllm.sh (no argument prints usage and the names in infra/models/)
+- Preview the command: DRY_RUN=1 ./infra/run-vllm.sh <profile>
+- Serve: ./infra/run-vllm.sh <profile>  (stop the running vLLM container first; one model at a time on the 40 GB card)
+- Gemma is gated: accept its conditions on Hugging Face and export HF_TOKEN before serving
+- Profiles use vllm/vllm-openai:latest unless vllm_image is set; pinning it is a deep-dive item
+- The measurements above are for the Qwen profile and are unchanged

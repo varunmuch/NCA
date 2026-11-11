@@ -130,8 +130,56 @@ def _round(value: float) -> float:
     return round(value + 1e-9, 2)
 
 
-def academic_record(transcripts: list[dict]) -> dict | None:
+def confirmed_grade_map(facts: list[dict]) -> dict[str, str]:
+    """'Algebra II: B+ (1.0 credit)' confirmed course_grades facts -> {name: grade}."""
+
+    grades = {}
+
+    for fact in facts:
+        if fact.get("category") != "course_grades" or fact.get("status") != "confirmed":
+            continue
+
+        match = re.match(r"^(.+?):\s*(\S+)(?:\s*\(.*\))?\s*$", fact.get("value", ""))
+
+        if match:
+            grades[match.group(1).strip().lower()] = match.group(2)
+
+    return grades
+
+
+def _with_confirmed_grades(extraction: dict, confirmed: dict[str, str]) -> dict:
+    """A scanned transcript has no grades of its own; only confirmed ones count."""
+
+    courses = []
+    seen = set()
+
+    for course in extraction.get("courses_completed") or []:
+        key = (course.get("name") or "").strip().lower()
+        seen.add(key)
+        courses.append({**course, "grade": confirmed.get(key, "")})
+
+    # Confirmed courses the extraction missed still count.
+    courses += [{"name": name.title(), "term": "", "grade": grade} for name, grade in confirmed.items() if name not in seen]
+
+    return {**extraction, "courses_completed": courses}
+
+
+def academic_record(transcripts: list[dict], confirmed_grades: dict[str, str] | None = None) -> dict | None:
     """Courses, GPA, rigor and strongest subjects from transcript extractions."""
+
+    confirmed_grades = confirmed_grades or {}
+    done_confirmed = False
+    resolved = []
+
+    for extraction in transcripts:
+        if extraction.get("grades_from_facts"):
+            # The confirmed facts belong to the scanned transcripts as a group; apply them once.
+            extraction = _with_confirmed_grades(extraction, {} if done_confirmed else confirmed_grades)
+            done_confirmed = True
+
+        resolved.append(extraction)
+
+    transcripts = resolved
 
     courses = []
     in_progress: list[str] = []
@@ -335,7 +383,9 @@ async def build_record(student_id: str, profile: dict) -> dict:
     from app.services import college_match  # avoids an import cycle
 
     transcripts, resume_extraction, resume_text = await _documents(student_id)
-    academics = academic_record(transcripts)
+    from app.services.student_service import list_facts
+
+    academics = academic_record(transcripts, confirmed_grade_map(await list_facts(student_id)))
     resume = resume_record(resume_extraction, resume_text) if resume_extraction else None
 
     told = profile.get("academic_profile") or {}

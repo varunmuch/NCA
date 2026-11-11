@@ -42,6 +42,7 @@ from app.models.progress import (
     ProgressTimelineUpdate,
 )
 from app.services import account_service
+from app.services import memory_manage
 from app.services import career_catalog
 from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, service_hours, student_record
 from app.services import conversation_service as conversations
@@ -356,7 +357,7 @@ class FactIds(BaseModel):
 @router.get("/me/facts")
 async def get_facts(student_id: str = Student):
     return {
-        "facts": await list_facts(student_id),
+        "facts": await list_facts(student_id, for_review=True),
         "categories": FACT_CATEGORIES,
     }
 
@@ -405,6 +406,51 @@ async def confirm_facts(payload: FactIds, student_id: str = Student):
 async def remove_fact(fact_id: int, student_id: str = Student):
     await delete_fact(student_id, fact_id)
     return {"status": "deleted"}
+
+
+# ------------------------------------------------------------------ memory
+
+
+@router.get("/me/memory")
+async def get_memory(
+    limit: int = Query(default=50, ge=1, le=200),
+    before: str | None = None,
+    include_superseded: bool = True,
+    student_id: str = Student,
+):
+    return await memory_manage.list_memory(
+        student_id, limit=limit, before=before, include_superseded=include_superseded
+    )
+
+
+@router.get("/me/memory/export")
+async def export_memory(student_id: str = Student):
+    data = await memory_manage.export_all(student_id)
+    return Response(
+        content=json.dumps(data, default=str, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="my-counselor-memory.json"'},
+    )
+
+
+@router.post("/me/memory/pause")
+async def pause_memory(student_id: str = Student):
+    return await memory_manage.set_paused(student_id, True)
+
+
+@router.post("/me/memory/resume")
+async def resume_memory(student_id: str = Student):
+    return await memory_manage.set_paused(student_id, False)
+
+
+@router.delete("/me/memory")
+async def forget_all_memory(student_id: str = Student):
+    return await memory_manage.forget_everything(student_id)
+
+
+@router.delete("/me/memory/{chunk_id}")
+async def forget_memory(chunk_id: int, student_id: str = Student):
+    return await memory_manage.forget_one(student_id, chunk_id)
 
 
 # ------------------------------------------------------------ conversations
@@ -596,7 +642,7 @@ async def get_document(document_id: int, student_id: str = Student):
     record = await documents.get_owned_document(student_id, document_id)
     facts = [
         fact
-        for fact in await list_facts(student_id)
+        for fact in await list_facts(student_id, for_review=True)
         if fact["source_type"] == "document" and fact["source_id"] == str(document_id)
     ]
 

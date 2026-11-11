@@ -1,0 +1,12 @@
+# Candidate profile; served by infra/run-vllm.sh gemma3-12b
+name: gemma3-12b
+hf_id: google/gemma-3-12b-it
+vllm_image: vllm/vllm-openai:latest   # today's behaviour; pinning is the person's deep-dive item (infra/BASELINE.md records vLLM 0.28.0)
+served_name: cie-vl
+quantization: null                    # none: BF16, ~24 GB weights, fits one A100 40 GB
+max_model_len: 16384
+gpu_memory_utilization: 0.88
+extra_args: []                        # model card shows only `vllm serve google/gemma-3-12b-it`, no flags
+chars_per_token: 4.077  # measured later by a script on sample student text; do not guess
+license: "gemma (terms: ai.google.dev/gemma/terms). Gated: accept the conditions on Hugging Face and set HF_TOKEN. Use terms NOT yet reviewed for school use."
+notes: "Multimodal. Card requires transformers >= 4.50.0 (UNVERIFIED that the vLLM image bundles it). gpu_memory_utilization 0.88 is UNVERIFIED (guess, copied from Qwen profile)."

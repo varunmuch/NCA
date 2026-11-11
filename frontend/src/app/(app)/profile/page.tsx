@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AcademicRecord } from "@/components/profile/AcademicRecord";
 import { EarlierAnswers } from "@/components/profile/EarlierAnswers";
 import { MemoryReview } from "@/components/profile/MemoryReview";
+import { MemoryHistory } from "@/components/profile/MemoryHistory";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { PageHeader } from "@/components/ui/Card";
 
@@ -19,6 +20,7 @@ export default function ProfilePage() {
       <AcademicRecord />
       <ProfileEditor />
       <MemoryReview />
+      <MemoryHistory />
       <EarlierAnswers />
     </div>
   );

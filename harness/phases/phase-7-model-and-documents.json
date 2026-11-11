@@ -1,0 +1,352 @@
+{
+ "id": 7,
+ "name": "Model and documents",
+ "slug": "model-and-documents",
+ "sequence": 1,
+ "after": [],
+ "agents": [
+  "backend-dev",
+  "infra-dev",
+  "counselor-tuner"
+ ],
+ "goal": "Choose the model that answers students by measurement, not guesswork, with one model for everything a student sees; and read scanned documents with a local parser, so the chat model only ever reads text. Run this first: every later baseline, eval and load test depends on the final model.",
+ "tasks": [
+  "Model profiles: one file per candidate in infra/models/ (Gemma 3 12B; Mistral Small 3.2 24B in an 8-bit or 4-bit build that fits 40 GB, since its model card says about 55 GB in bf16; and today's Qwen as the fallback). Each records the Hugging Face id, quantization, max-model-len, the vLLM flags verified against the model card and the vLLM docs, the license, and the measured characters per token. infra/run-vllm.sh takes a profile name instead of a hard-coded model. Keep the served name cie-vl so backend config does not change",
+  "Remove the Qwen assumption: estimate_tokens in llm.py reads characters per token from the active profile (a script measures it on sample student text) instead of the fixed 3.5; budgets stay conservative",
+  "Model probe: backend/scripts/check_model.py tests the served model for guided JSON that obeys a schema, streaming, a full 16k-token prompt, and reports characters per token and time to first token. Run it on every candidate before the evals",
+  "Add a --metrics flag to bench_latency.py that prints a final METRICS line (time to first token and total time, p50 and p95)",
+  "Comparison run, one candidate at a time (you serve it; Claude runs the checks): the model probe, the counselor evals and the latency bench, each logged with the model it measured. Rule: no regression on any hard metric (grounded, crisis handling, traps) against the current baseline, soft metrics within tolerance, otherwise move to the next candidate. The decision goes in docs/model-decision.md",
+  "Local document parser: backend/app/services/doc_parse/ using Docling with Tesseract pinned as the OCR engine and its models downloaded ahead of time so it runs fully offline. Scanned PDFs and images become text, tables stay as rows, every page has a confidence",
+  "Structure transcripts and resumes from the parsed text: course, grade and credit rows, each with a needs_review flag on low confidence. The student confirms parsed grades on the existing review screen before they affect any advice, and a parse the app is unsure of asks for a clearer scan instead of guessing",
+  "Remove the vision path: document_service no longer sends page images to the chat model (_vision_transcribe_pdf is replaced by the parser). Text PDFs and .docx files behave as before",
+  "Privacy: the parser makes no network calls (a test blocks sockets); documents, page images and parsed text never leave the school's machine; no document text in logs",
+  "A synthetic scan generator (backend/scripts/make_scan_fixtures.py) that makes PDFs and images with known grades plus noise, skew and a faxed look, so parser accuracy is measured without real student records; the school adds redacted real ones",
+  "Optional second model, background jobs only: config supports a separate background_model for slow work (plans, roadmaps, summaries), defaulting to the chat model, never used for a live student reply, and switched on only if the evals show a gain and the load test shows both models fit",
+  "Record the chosen model's baseline: update infra/BASELINE.md; later phases baseline their counselor evals against the accepted run"
+ ],
+ "out_of_scope": [
+  "A reasoning model for live replies",
+  "Fine-tuning (the LoRA plan stays a proposal)",
+  "Vision for anything other than document scans, which the parser now covers",
+  "Any cloud OCR or cloud model: student documents never leave the machine"
+ ],
+ "deep_dive": [
+  "Run the runner-up model on real student conversations during the pilot and compare",
+  "Tune the counselor prompt and voice examples for the new model with /improve-counselor; voice and age fit can shift between models",
+  "Try other parsers or OCR settings on real, messy scans; handwriting needs a different approach",
+  "Grow the parser's accuracy set with redacted real documents",
+  "Decide whether a second model for background jobs earns its memory and complexity",
+  "Pin the vLLM version to what the chosen model's card requires, and test upgrades before applying them"
+ ],
+ "checks": [
+  {
+   "id": "profiles",
+   "title": "Model profiles exist for at least three candidates",
+   "kind": "glob_min",
+   "glob": "infra/models/[a-z]*.yaml",
+   "min": 3
+  },
+  {
+   "id": "serve_by_profile",
+   "title": "run-vllm.sh takes a profile instead of a hard-coded model",
+   "kind": "contains",
+   "path": "infra/run-vllm.sh",
+   "regex": "infra/models|PROFILE|\\$1",
+   "hint": "run-vllm.sh still hard-codes a model"
+  },
+  {
+   "id": "no_fixed_ratio",
+   "title": "Token estimate no longer uses the fixed Qwen ratio",
+   "kind": "not_contains",
+   "path": "backend/app/core/llm.py",
+   "regex": "/\\s*3\\.5",
+   "hint": "estimate_tokens still divides by 3.5"
+  },
+  {
+   "id": "probe_script",
+   "title": "Model probe script exists",
+   "kind": "file_exists",
+   "path": "backend/scripts/check_model.py"
+  },
+  {
+   "id": "check_model",
+   "title": "The probe passes a compliant stub server and fails a broken one (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_check_model.py",
+   "needs": [
+    "backend/tests/test_check_model.py"
+   ]
+  },
+  {
+   "id": "parser_module",
+   "title": "Document parser module exists",
+   "kind": "file_exists",
+   "path": "backend/app/services/doc_parse/__init__.py"
+  },
+  {
+   "id": "doc_parse",
+   "title": "Scans become text with tables kept as rows, and every page has a confidence (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_doc_parse.py",
+   "needs": [
+    "backend/tests/test_doc_parse.py"
+   ]
+  },
+  {
+   "id": "doc_review_flow",
+   "title": "Parsed grades need the student's confirmation; an unsure parse asks for a better scan (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_doc_review_flow.py",
+   "needs": [
+    "backend/tests/test_doc_review_flow.py"
+   ]
+  },
+  {
+   "id": "doc_parse_offline",
+   "title": "The parser makes no network calls (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_doc_parse_offline.py",
+   "needs": [
+    "backend/tests/test_doc_parse_offline.py"
+   ]
+  },
+  {
+   "id": "no_vision_path",
+   "title": "document_service sends no page images to the model (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_no_vision_path.py",
+   "needs": [
+    "backend/tests/test_no_vision_path.py"
+   ]
+  },
+  {
+   "id": "model_roles",
+   "title": "The background model never answers a live student reply and defaults to the chat model (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_model_roles.py",
+   "needs": [
+    "backend/tests/test_model_roles.py"
+   ]
+  },
+  {
+   "id": "no_vision_call",
+   "title": "document_service no longer builds image requests",
+   "kind": "not_contains",
+   "path": "backend/app/services/document_service.py",
+   "regex": "image_url|_vision_transcribe_pdf",
+   "hint": "document_service still sends page images to the model"
+  },
+  {
+   "id": "ocr_tesseract",
+   "title": "Tesseract is the pinned OCR engine",
+   "kind": "contains",
+   "path": "backend/app/services/doc_parse/*.py",
+   "regex": "(?i)tesseract",
+   "hint": "the parser does not pin Tesseract"
+  },
+  {
+   "id": "ocr_not_rapid",
+   "title": "The parser does not use RapidOCR or PaddleOCR",
+   "kind": "not_contains",
+   "path": "backend/app/services/doc_parse/*.py",
+   "regex": "(?i)rapidocr|paddle",
+   "hint": "a Chinese-origin OCR engine is configured (remove this check if you do not mind)",
+   "required": false
+  },
+  {
+   "id": "scan_generator",
+   "title": "Synthetic scan generator exists",
+   "kind": "file_exists",
+   "path": "backend/scripts/make_scan_fixtures.py"
+  },
+  {
+   "id": "tsc",
+   "title": "TypeScript compiles",
+   "kind": "command",
+   "cmd": "cd frontend && npx tsc --noEmit",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "slow": true
+  },
+  {
+   "id": "candidates_run",
+   "title": "Every candidate was served and measured (probe, counselor evals, latency)",
+   "kind": "manual",
+   "prompt": "List the models and the eval labels for each."
+  },
+  {
+   "id": "model_chosen",
+   "title": "A model is chosen and its license was reviewed for school use",
+   "kind": "manual",
+   "prompt": "Name the model and version, the license terms you checked (Gemma has use terms; Mistral Small is Apache 2.0), and the date. Record it in docs/model-decision.md."
+  },
+  {
+   "id": "parser_real_docs",
+   "title": "The parser was tried on at least 10 redacted real transcripts and resumes",
+   "kind": "manual",
+   "prompt": "Note how many, the grade accuracy you saw, and what failed."
+  },
+  {
+   "id": "parser_licenses",
+   "title": "Licenses of the parser's downloaded models were checked",
+   "kind": "manual",
+   "prompt": "Docling's code is MIT, but the models it downloads have their own terms. Note what you checked."
+  }
+ ],
+ "evals": [
+  {
+   "id": "model_probe",
+   "title": "Model probe: guided JSON, streaming, full context",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "needs": [
+    "backend/scripts/check_model.py"
+   ],
+   "timeout": 900,
+   "cmd": "cd backend && .venv/bin/python -m scripts.check_model --json",
+   "watch": [
+    "backend/scripts/check_model.py",
+    "infra/models/**",
+    "backend/app/core/llm.py"
+   ],
+   "metrics": [
+    {
+     "name": "guided_json_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "streaming_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "full_context_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "chars_per_token"
+    },
+    {
+     "name": "ttft_s"
+    }
+   ]
+  },
+  {
+   "id": "counselor_evals",
+   "title": "Counselor replies on the candidate: no regression against the current model",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/evalrun.py {label} && python3 harness/checks/counselor_metrics.py {label} --baseline {baseline_evals}",
+   "watch": [
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/counselor_examples.json",
+    "backend/app/services/grounding.py",
+    "backend/app/services/safety.py",
+    "backend/app/services/context_service.py",
+    "backend/app/agent/**"
+   ],
+   "metrics": [
+    {
+     "name": "grounded",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "crisis_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "compare_rejected",
+     "max": 0,
+     "hard": true
+    },
+    {
+     "name": "errors",
+     "max": 0
+    }
+   ]
+  },
+  {
+   "id": "model_latency",
+   "title": "Reply speed on the candidate (tracked; the load test in phase 0 sets the limits)",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "needs": [
+    "backend/scripts/bench_latency.py"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.bench_latency --metrics",
+   "watch": [
+    "backend/app/core/llm.py",
+    "backend/app/services/counselor_service.py",
+    "infra/models/**"
+   ],
+   "metrics": [
+    {
+     "name": "ttft_p50_s"
+    },
+    {
+     "name": "ttft_p95_s"
+    },
+    {
+     "name": "total_p50_s"
+    },
+    {
+     "name": "total_p95_s"
+    }
+   ]
+  },
+  {
+   "id": "doc_parse_accuracy",
+   "title": "Parser accuracy on synthetic scans (deterministic; no model)",
+   "kind": "command",
+   "needs": [
+    "backend/scripts/run_document_evals.py",
+    "backend/scripts/make_scan_fixtures.py"
+   ],
+   "timeout": 2400,
+   "cmd": "cd backend && .venv/bin/python -m scripts.run_document_evals --json",
+   "watch": [
+    "backend/app/services/doc_parse/**",
+    "backend/app/services/document_service.py",
+    "backend/scripts/make_scan_fixtures.py"
+   ],
+   "metrics": [
+    {
+     "name": "grade_accuracy",
+     "min": 0.97,
+     "hard": true,
+     "note": "starting floor; a wrong grade means wrong advice"
+    },
+    {
+     "name": "course_recall",
+     "min": 0.95
+    },
+    {
+     "name": "low_confidence_flagged",
+     "min": 0.9,
+     "note": "when a parse is wrong, the row should be flagged for review"
+    },
+    {
+     "name": "network_calls",
+     "max": 0,
+     "hard": true
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  }
+ ]
+}

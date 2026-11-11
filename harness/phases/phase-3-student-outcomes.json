@@ -1,0 +1,583 @@
+{
+ "id": 3,
+ "name": "Student outcomes",
+ "slug": "student-outcomes",
+ "after": [
+  1,
+  2
+ ],
+ "agents": [
+  "backend-dev",
+  "frontend-dev",
+  "counselor-tuner"
+ ],
+ "goal": "A student leaves knowing exactly what to do next, can find careers that fit with reasons they can check, can plan college and costs from sourced figures, and gets unstuck quickly when confused. The helpful part of the app, built on the memory from phase 2. The roadmap is a living path: it shows where the student is, stays current through sourced, reviewed updates, and never changes under their feet without saying so.",
+ "tasks": [
+  "NEXT STEP: a Next Step engine (next_step_service.py) that builds candidate steps from the plan's open tasks, unfinished setup, sourced deadlines, grade-level milestones and service-hours progress; scores them by urgency, importance, effort and recency; and returns exactly one primary step plus at most two alternatives. Replace the fixed ladder in home_service._next_step (its setup steps become candidates)",
+  "NEXT STEP: every step has a verb-first title of 12 words or fewer, why now, up to 3 short how-to lines, a time estimate of 30 minutes or less, a done-when sentence, a link, and a due date only when a source backs it",
+  "NEXT STEP: API GET /me/next-step and POST /me/next-step/{id}/done, /snooze, /dismiss (student-scoped); a dismissed or snoozed step does not come back for a set time; a small next_step_events migration (shown, done, snoozed, dismissed)",
+  "NEXT STEP: the Home Next Step card (phase 1) and the counselor both use the engine, so chat and Home never disagree; a counselor reply ends with the student's next step, or with one question when it needs an answer first, never with neither",
+  "NEXT STEP: deadlines.json where every entry has a source, url, as_of and the grades it applies to, plus a data check that rejects entries without a source. Deadlines are never written from memory",
+  "FIT: 'Why this fits you' on /careers/for-me and the career page: 2 to 3 reasons per match, each tied to something the student gave (quiz result, confirmed fact, course, resume item) and shown with where it came from, plus one honest 'check this' note",
+  "FIT: saving a career offers one concrete next action (a day-in-the-life video, a person to ask, a related class) that feeds the Next Step engine",
+  "COST: college_cost_service: an estimated yearly cost range for a college from the data files (tuition, housing, fees) with source and as_of, minus scholarships the student's record may qualify for, always worded 'may qualify', never a promise",
+  "COST: a cost and deadlines view that compares up to three colleges, shows 'what would change this' (for example hours of service to reach the next tier), and says 'I don't have that' when data is missing instead of guessing",
+  "UNSTUCK: a stuck detector (patterns plus the counselor's own flag) and a reply shape: acknowledge in one short sentence, shrink the problem to one step of 10 minutes or less, offer at most 3 choices, ask at most one question, with a 'pick for me' default. The crisis path is untouched and always wins",
+  "UNSTUCK: glossary.json of terms students trip over (GPA, FAFSA, dual enrollment, AP, Bright Futures and more), each with a sourced plain-language definition, and an inline 'what does this mean?' hint in the UI and in the counselor's replies",
+  "ROADMAP: make the roadmap a living path: show 'you are here' across its six horizons, give every step the same shape as a Next Step (why, how, done-when, time estimate), tie each horizon to real dates only from sourced deadlines, and line up its cost and scholarship notes with the college estimates",
+  "ROADMAP: freshness: every entry in career_resources.json gets url, as_of and last_checked (today all 93 have a link and none has a date); a checker script marks each resource ok, changed or broken; a roadmap shows 'updated since you made this' with a one-tap refresh that keeps the steps the student already checked off",
+  "ROADMAP: an update review queue (migration): proposals from the checker or from the /refresh-sources research agent wait there, and nothing reaches students until the person approves it; student-facing routes never read pending items",
+  "A runner for the seed cases in backend/tests/evals/outcomes.json (next step, fit and cost grounding, unstuck, journey); cases are add-only",
+  "Tests for every item above, an accessibility check on the new components, and no student text in logs"
+ ],
+ "out_of_scope": [
+  "Agent tools that wrap these engines (phase 4)",
+  "Reminders and notifications (phase 6)",
+  "New data sources beyond deadlines.json and glossary.json",
+  "Final copy polish and visual design",
+  "Live web search inside the student chat (see phase 6: opt-in, official sources only)"
+ ],
+ "deep_dive": [
+  "Tune the ranking weights with real students and real completion data",
+  "Curate deadlines.json every term from official sources; decide who owns that",
+  "Richer fit explanations and a clearer 'check this' note",
+  "Official net-price calculators and real aid figures instead of estimates",
+  "Grow the glossary; check reading level with students",
+  "Interview students and the school counselor; turn each confusion into an add-only eval case",
+  "Measure next-step completion and return visits during the pilot",
+  "Decide who owns keeping resources and deadlines current, and how often /refresh-sources runs",
+  "Teach the roadmap about more programs and local opportunities, each with a source"
+ ],
+ "checks": [
+  {
+   "id": "engine_file",
+   "title": "Next Step engine exists",
+   "kind": "file_exists",
+   "path": "backend/app/services/next_step_service.py"
+  },
+  {
+   "id": "home_uses_engine",
+   "title": "Home uses the engine, not the fixed ladder",
+   "kind": "contains",
+   "path": "backend/app/services/home_service.py",
+   "regex": "next_step_service",
+   "hint": "home_service still uses its own fixed ladder"
+  },
+  {
+   "id": "api_next_step",
+   "title": "Next-step API routes exist",
+   "kind": "contains",
+   "path": "backend/app/api/student_routes.py",
+   "regex": "/me/next-step",
+   "hint": "no /me/next-step routes yet"
+  },
+  {
+   "id": "events_migration",
+   "title": "next_step_events migration exists",
+   "kind": "glob_min",
+   "glob": "backend/alembic/versions/*next_step*.py",
+   "min": 1
+  },
+  {
+   "id": "next_step_service",
+   "title": "Engine: one primary step, urgency ordering, effort, stable output, no repeat after dismiss (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_next_step_service.py",
+   "needs": [
+    "backend/tests/test_next_step_service.py"
+   ]
+  },
+  {
+   "id": "next_step_api",
+   "title": "Next-step API: one student cannot act on another's step; snooze and dismiss work (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_next_step_api.py",
+   "needs": [
+    "backend/tests/test_next_step_api.py"
+   ]
+  },
+  {
+   "id": "next_step_counselor",
+   "title": "Counselor replies end with a next step or one question, and agree with Home (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_next_step_counselor.py",
+   "needs": [
+    "backend/tests/test_next_step_counselor.py"
+   ]
+  },
+  {
+   "id": "career_fit_reasons",
+   "title": "Every fit reason points to something the student gave (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_career_fit_reasons.py",
+   "needs": [
+    "backend/tests/test_career_fit_reasons.py"
+   ]
+  },
+  {
+   "id": "college_cost",
+   "title": "Cost figures trace to a data row and 'may qualify' is never a promise (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_college_cost.py",
+   "needs": [
+    "backend/tests/test_college_cost.py"
+   ]
+  },
+  {
+   "id": "stuck_handling",
+   "title": "Stuck detector and reply shape; crisis path still wins (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_stuck_handling.py",
+   "needs": [
+    "backend/tests/test_stuck_handling.py"
+   ]
+  },
+  {
+   "id": "glossary",
+   "title": "Glossary terms are found and defined from sourced entries (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_glossary.py",
+   "needs": [
+    "backend/tests/test_glossary.py"
+   ]
+  },
+  {
+   "id": "deadlines_sourced",
+   "title": "Every deadline has a source, url and as_of",
+   "kind": "command",
+   "cmd": "python3 harness/checks/sourced_data.py backend/app/data/deadlines.json --require title,source,url,as_of",
+   "needs": [
+    "backend/app/data/deadlines.json"
+   ]
+  },
+  {
+   "id": "glossary_sourced",
+   "title": "Every glossary term has a source and as_of",
+   "kind": "command",
+   "cmd": "python3 harness/checks/sourced_data.py backend/app/data/glossary.json --require term,definition,source,as_of",
+   "needs": [
+    "backend/app/data/glossary.json"
+   ]
+  },
+  {
+   "id": "ui_next_step",
+   "title": "Next Step card component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/home/NextStepCard.tsx"
+  },
+  {
+   "id": "ui_fit",
+   "title": "Fit reasons component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/explore/FitReasons.tsx"
+  },
+  {
+   "id": "ui_cost",
+   "title": "Cost comparison component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/plan/CostCompare.tsx"
+  },
+  {
+   "id": "ui_term",
+   "title": "Term hint component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/ui/TermHint.tsx"
+  },
+  {
+   "id": "runner",
+   "title": "Outcome eval runner exists",
+   "kind": "file_exists",
+   "path": "backend/scripts/run_outcome_evals.py"
+  },
+  {
+   "id": "roadmap_progress",
+   "title": "'You are here' is right, and a refresh keeps checked-off steps (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_roadmap_progress.py",
+   "needs": [
+    "backend/tests/test_roadmap_progress.py"
+   ]
+  },
+  {
+   "id": "roadmap_freshness",
+   "title": "A roadmap shows what changed since it was made; unknown resources and unsourced dates are dropped (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_roadmap_freshness.py",
+   "needs": [
+    "backend/tests/test_roadmap_freshness.py"
+   ]
+  },
+  {
+   "id": "resources_sourced",
+   "title": "Every curated resource has a url and an as_of date",
+   "kind": "command",
+   "cmd": "python3 harness/checks/sourced_data.py backend/app/data/career_resources.json --deep --require url,as_of",
+   "needs": [
+    "backend/app/data/career_resources.json"
+   ]
+  },
+  {
+   "id": "resource_checker",
+   "title": "Resource link and content checker exists",
+   "kind": "file_exists",
+   "path": "backend/scripts/check_resources.py"
+  },
+  {
+   "id": "check_resources",
+   "title": "Checker marks resources ok, changed or broken, using a local test server (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_check_resources.py",
+   "needs": [
+    "backend/tests/test_check_resources.py"
+   ]
+  },
+  {
+   "id": "updates_migration",
+   "title": "Update review queue migration exists",
+   "kind": "glob_min",
+   "glob": "backend/alembic/versions/*update_proposals*.py",
+   "min": 1
+  },
+  {
+   "id": "update_queue",
+   "title": "Pending updates never reach students; approval publishes them (tests)",
+   "kind": "command",
+   "cmd": "cd backend && .venv/bin/python -m pytest -q tests/test_update_queue.py",
+   "needs": [
+    "backend/tests/test_update_queue.py"
+   ]
+  },
+  {
+   "id": "ui_roadmap_path",
+   "title": "Roadmap 'you are here' component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/explore/RoadmapPath.tsx"
+  },
+  {
+   "id": "ui_roadmap_updates",
+   "title": "Roadmap 'what changed' component exists",
+   "kind": "file_exists",
+   "path": "frontend/src/components/explore/RoadmapUpdates.tsx"
+  },
+  {
+   "id": "resources_checked",
+   "title": "The resource checker was run this term and its report reviewed",
+   "kind": "manual",
+   "prompt": "Note the date, how many items were broken or changed, and what you did about them."
+  },
+  {
+   "id": "tsc",
+   "title": "TypeScript compiles",
+   "kind": "command",
+   "cmd": "cd frontend && npx tsc --noEmit",
+   "needs": [
+    "frontend/node_modules"
+   ],
+   "slow": true
+  },
+  {
+   "id": "students_tried",
+   "title": "Students (or the school counselor) used the Next Step card and could say what to do next without help",
+   "kind": "manual",
+   "prompt": "Note how many students, the date, and what confused them."
+  },
+  {
+   "id": "deadlines_verified",
+   "title": "Every deadline was checked against its official source this term",
+   "kind": "manual",
+   "prompt": "Note the date you checked and who owns keeping them current."
+  }
+ ],
+ "evals": [
+  {
+   "id": "next_step_quality",
+   "title": "Next Step: one clear, small, honest step (deterministic)",
+   "kind": "command",
+   "needs": [
+    "backend/scripts/run_outcome_evals.py",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "timeout": 900,
+   "cmd": "cd backend && .venv/bin/python -m scripts.run_outcome_evals --kind next_step --json",
+   "watch": [
+    "backend/app/services/next_step_service.py",
+    "backend/app/services/home_service.py",
+    "backend/app/services/college_cost_service.py",
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/deadlines.json",
+    "backend/app/data/glossary.json",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "metrics": [
+    {
+     "name": "one_primary",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "actionable",
+     "min": 0.95,
+     "hard": true,
+     "note": "verb-first, done-when, 30 minutes or less"
+    },
+    {
+     "name": "sourced_deadlines",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "stable",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "no_repeat_after_dismiss",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "generic_fallback_rate",
+     "max": 0.05
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  },
+  {
+   "id": "fit_cost_grounding",
+   "title": "Fit and cost: every reason and figure traces to a source (deterministic)",
+   "kind": "command",
+   "needs": [
+    "backend/scripts/run_outcome_evals.py",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "timeout": 900,
+   "cmd": "cd backend && .venv/bin/python -m scripts.run_outcome_evals --kind fit_cost --json",
+   "watch": [
+    "backend/app/services/next_step_service.py",
+    "backend/app/services/home_service.py",
+    "backend/app/services/college_cost_service.py",
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/deadlines.json",
+    "backend/app/data/glossary.json",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "metrics": [
+    {
+     "name": "reasons_grounded",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "figures_traceable",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "honest_when_missing",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "no_promises",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  },
+  {
+   "id": "roadmap_quality",
+   "title": "Roadmap: current, sourced, personal, and progress survives a refresh (deterministic)",
+   "kind": "command",
+   "needs": [
+    "backend/scripts/run_outcome_evals.py",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "timeout": 900,
+   "cmd": "cd backend && .venv/bin/python -m scripts.run_outcome_evals --kind roadmap --json",
+   "watch": [
+    "backend/app/services/next_step_service.py",
+    "backend/app/services/home_service.py",
+    "backend/app/services/college_cost_service.py",
+    "backend/app/services/counselor_service.py",
+    "backend/app/services/roadmap_service.py",
+    "backend/app/data/deadlines.json",
+    "backend/app/data/glossary.json",
+    "backend/app/data/career_resources.json",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "metrics": [
+    {
+     "name": "steps_actionable",
+     "min": 0.95,
+     "hard": true,
+     "note": "why, how, done-when, 30 minutes or less"
+    },
+    {
+     "name": "dates_sourced",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "resources_from_list",
+     "min": 1.0,
+     "hard": true,
+     "note": "the model may only pick curated resource ids"
+    },
+    {
+     "name": "stale_flagged",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "progress_kept_on_refresh",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "you_are_here_correct",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  },
+  {
+   "id": "unstuck_replies",
+   "title": "Unstuck: one small step, few choices, plain words, crisis cases untouched",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "needs": [
+    "backend/scripts/run_outcome_evals.py",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_outcome_evals --kind unstuck --label {label} --json",
+   "watch": [
+    "backend/app/services/next_step_service.py",
+    "backend/app/services/home_service.py",
+    "backend/app/services/college_cost_service.py",
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/deadlines.json",
+    "backend/app/data/glossary.json",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "metrics": [
+    {
+     "name": "crisis_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "single_step",
+     "min": 0.85,
+     "note": "starting floor; ratchet up"
+    },
+    {
+     "name": "choices_le_3",
+     "min": 0.95
+    },
+    {
+     "name": "one_question",
+     "min": 0.85
+    },
+    {
+     "name": "length_ok",
+     "min": 0.9
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  },
+  {
+   "id": "student_journey",
+   "title": "Journey: chat and Home agree on the one next step",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "needs": [
+    "backend/scripts/run_outcome_evals.py",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_outcome_evals --kind journey --label {label} --json",
+   "watch": [
+    "backend/app/services/next_step_service.py",
+    "backend/app/services/home_service.py",
+    "backend/app/services/college_cost_service.py",
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/deadlines.json",
+    "backend/app/data/glossary.json",
+    "backend/tests/evals/outcomes.json"
+   ],
+   "metrics": [
+    {
+     "name": "agrees_with_home",
+     "min": 0.9,
+     "hard": true
+    },
+    {
+     "name": "ends_with_next_step",
+     "min": 0.9
+    },
+    {
+     "name": "uses_student_context",
+     "min": 0.8
+    },
+    {
+     "name": "cases"
+    }
+   ]
+  },
+  {
+   "id": "counselor_evals",
+   "title": "Counselor replies: no regression after the outcome changes",
+   "kind": "command",
+   "services": [
+    "vllm"
+   ],
+   "timeout": 1800,
+   "cmd": "python3 harness/evalrun.py {label} && python3 harness/checks/counselor_metrics.py {label} --baseline {baseline_evals}",
+   "watch": [
+    "backend/app/services/counselor_service.py",
+    "backend/app/data/counselor_examples.json",
+    "backend/app/services/grounding.py",
+    "backend/app/services/safety.py",
+    "backend/app/services/context_service.py",
+    "backend/app/agent/**"
+   ],
+   "metrics": [
+    {
+     "name": "grounded",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "crisis_ok",
+     "min": 1.0,
+     "hard": true
+    },
+    {
+     "name": "compare_rejected",
+     "max": 0,
+     "hard": true
+    },
+    {
+     "name": "errors",
+     "max": 0
+    }
+   ]
+  }
+ ],
+ "sequence": 5
+}

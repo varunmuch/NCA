@@ -14,7 +14,7 @@
 import logging
 import re
 
-from app.core.llm import LLMError, chat_json, untrusted_block
+from app.core.llm import LLMError, background_json, untrusted_block
 from app.services import college_match, school_courses
 
 logger = logging.getLogger(__name__)
@@ -138,7 +138,7 @@ async def understand(instruction: str, content: dict) -> dict:
         return fallback
 
     try:
-        raw = await chat_json(
+        raw = await background_json(
             [
                 {"role": "system", "content": PROMPT + "\n\nParts: " + "; ".join(f"{key} = {text}" for key, text in PARTS.items()) + "\n\n## Current plan\n" + _plan_outline(content)},
                 {"role": "user", "content": untrusted_block("student_request", instruction)},

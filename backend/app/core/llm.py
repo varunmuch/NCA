@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx
 
-from app.core.config import config
+from app.core.config import BACKEND_ROOT, config, get_optional_env
 
 
 logger = logging.getLogger("cie.llm")
@@ -24,6 +24,10 @@ MODEL_NAME = config["model"]["name"]
 VLLM_BASE_URL = config["model"]["base_url"]
 TIMEOUT_SECONDS = config["model"]["timeout_seconds"]
 CONTEXT_WINDOW = config["model"]["context_window"]
+
+# Slow background work (plans, roadmaps, summaries) may use a second model.
+# It defaults to the chat model, and live student replies never use it.
+BACKGROUND_MODEL = get_optional_env("CIE_BACKGROUND_MODEL").strip() or MODEL_NAME
 
 # Model calls made in the current request (sizes and timing only, never
 # content). None outside a counselor turn; the turn timer sets a list.
@@ -38,10 +42,46 @@ class LLMCutOff(LLMError):
     """The response hit max_tokens before the JSON was complete."""
 
 
+# Used when no profile is active or its chars_per_token is not measured yet.
+# Low on purpose: fewer characters per token means more estimated tokens, so
+# budgets stay conservative.
+DEFAULT_CHARS_PER_TOKEN = 3.0
+MAX_CHARS_PER_TOKEN = 4.5  # sane cap: no English tokenizer does better
+MIN_CHARS_PER_TOKEN = 1.5
+MODELS_DIR = BACKEND_ROOT.parent / "infra" / "models"
+
+_chars_per_token: float | None = None
+
+
+def load_chars_per_token() -> float:
+    """Characters per token from the active profile (CIE_MODEL_PROFILE), cached."""
+
+    global _chars_per_token
+
+    if _chars_per_token is not None:
+        return _chars_per_token
+
+    value = DEFAULT_CHARS_PER_TOKEN
+    name = get_optional_env("CIE_MODEL_PROFILE").strip()
+
+    if name and "/" not in name and "\\" not in name and ".." not in name:
+        try:
+            import yaml
+
+            data = yaml.safe_load((MODELS_DIR / f"{name}.yaml").read_text(encoding="utf-8")) or {}
+            measured = data.get("chars_per_token")
+
+            if isinstance(measured, (int, float)) and not isinstance(measured, bool) and measured > 0:
+                value = min(max(float(measured), MIN_CHARS_PER_TOKEN), MAX_CHARS_PER_TOKEN)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            logger.warning("Model profile %r unreadable; using the default characters per token", name)
+
+    _chars_per_token = value
+    return value
+
+
 def estimate_tokens(text: str) -> int:
-    # Qwen's tokenizer averages a little under 4 characters per token on
-    # English text; 3.5 keeps budgets conservative.
-    return max(1, int(len(text) / 3.5))
+    return max(1, int(len(text) / load_chars_per_token()))
 
 
 async def chat_completion(
@@ -51,9 +91,10 @@ async def chat_completion(
     temperature: float = 0.3,
     schema: dict | None = None,
     schema_name: str = "response",
+    model: str | None = None,
 ) -> str:
     payload: dict[str, Any] = {
-        "model": MODEL_NAME,
+        "model": model or MODEL_NAME,
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,
@@ -276,6 +317,7 @@ async def chat_json(
     schema_name: str,
     max_tokens: int,
     temperature: float = 0.3,
+    model: str | None = None,
 ) -> dict:
     try:
         content = await chat_completion(
@@ -284,6 +326,7 @@ async def chat_json(
             temperature=temperature,
             schema=schema,
             schema_name=schema_name,
+            model=model,
         )
     except LLMCutOff:
         # Sampling occasionally runs on; one cooler retry usually finishes.
@@ -293,6 +336,7 @@ async def chat_json(
             temperature=min(temperature, 0.2),
             schema=schema,
             schema_name=schema_name,
+            model=model,
         )
 
     try:
@@ -316,3 +360,15 @@ def untrusted_block(tag: str, text: str) -> str:
     )
 
     return f"<{tag}>\n{cleaned}\n</{tag}>"
+
+
+async def background_json(messages: list[dict[str, Any]], **kwargs: Any) -> dict:
+    """chat_json for slow background work (plans, roadmaps): the background model."""
+
+    return await chat_json(messages, model=BACKGROUND_MODEL, **kwargs)
+
+
+async def background_completion(messages: list[dict[str, Any]], **kwargs: Any) -> str:
+    """chat_completion for background work (summaries): the background model."""
+
+    return await chat_completion(messages, model=BACKGROUND_MODEL, **kwargs)

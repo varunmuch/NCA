@@ -19,6 +19,7 @@ Usage (from backend/, services running):
   .venv/bin/python -m scripts.bench_latency            # run and report
   .venv/bin/python -m scripts.bench_latency --json out.json
   .venv/bin/python -m scripts.bench_latency --probe    # add direct vLLM probes
+  .venv/bin/python -m scripts.bench_latency --metrics  # last line: METRICS {...}
 """
 
 import argparse
@@ -140,6 +141,16 @@ async def stream_probe(messages: list[dict], *, schema: dict | None, max_tokens:
         "completion_tokens": completion,
         "decode_tps": round(completion / (total - (first or 0)), 1) if completion and total > (first or 0) else 0,
     }
+
+
+def served_model_id() -> str:
+    """The served model's root Hugging Face id, or the served name if unknown."""
+
+    try:
+        data = httpx.get(f"{VLLM_BASE_URL}/v1/models", timeout=5).json()["data"][0]
+        return data.get("root") or data.get("id") or MODEL_NAME
+    except (httpx.HTTPError, KeyError, IndexError, ValueError):
+        return MODEL_NAME
 
 
 def pct(values: list[float], q: float) -> float:
@@ -264,10 +275,26 @@ async def main(args: argparse.Namespace) -> None:
         )
         print(f"wrote {args.json}")
 
+    if args.metrics:
+        def p(values: list[float], q: float) -> float:
+            return round(statistics.median(values) if q == 0.5 else pct(values, q), 3) if values else 0.0
+
+        ttfts = [row["ttft"] for row in chat]
+        totals = [row.get("total", row["wall"]) for row in chat]
+        metrics = {
+            "ttft_p50_s": p(ttfts, 0.5),
+            "ttft_p95_s": p(ttfts, 0.95),
+            "total_p50_s": p(totals, 0.5),
+            "total_p95_s": p(totals, 0.95),
+            "model": served_model_id(),
+        }
+        print("METRICS " + json.dumps(metrics))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--json", help="also write raw rows to this file")
     parser.add_argument("--keep", action="store_true", help="keep the test student afterwards")
+    parser.add_argument("--metrics", action="store_true", help="print a final METRICS line (p50/p95)")
     parser.add_argument("--probe", action="store_true", help="also replay prompts straight to vLLM")
     asyncio.run(main(parser.parse_args()))
