@@ -36,7 +36,7 @@ services:
       - --trust-remote-code
 
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-trixie   # trixie: same glibc (2.41) as the original postgres:16 data, so text collations match
     container_name: cie-postgres
     restart: unless-stopped
 

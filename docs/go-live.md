@@ -14,7 +14,7 @@ Claude does steps marked [Claude]. Steps marked [You] are blocked for agents by 
    `BACKUP_DIR=$HOME/cie-backups infra/backup/backup.sh`
    Check the dump: `pg_restore --list` runs inside `restore.sh`; also note its size.
 2. [Claude] Stop the backend so nothing writes during the switch: (your step) `sudo systemctl stop cie-backend`.
-3. [Claude] Recreate only the Postgres container on the pgvector image, same volume:
+3. [Claude] Recreate only the Postgres container on the pgvector image (pg16-trixie: same glibc 2.41 as the original data), same volume:
    `docker compose -f infra/docker-compose.yml up -d postgres`
    then check: `docker exec cie-postgres psql -U cie -d cie -c "select count(*) from students"` matches the count taken before.
 4. [You] Migrate as the owner, from `backend/` (uses the owner URL in `backend/.env` today):
