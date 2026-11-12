@@ -67,13 +67,13 @@ function OpenCareer({ page, onSend }: { page: NonNullable<MessageMetadata["open_
         <button
           type="button"
           onClick={() => onSend?.(`Make ${page.title} my goal and build My Path for it`)}
-          className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+          className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
         >
           Build My Path
         </button>
         <Link
           href={`/explore/${page.slug}`}
-          className="inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+          className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2"
         >
           Open {page.title}
         </Link>
@@ -165,7 +165,7 @@ function InfoRequestCard({ request, onSend, disabled }: { request: InfoRequest; 
           <button
             type="submit"
             disabled={disabled || parts.length === 0}
-            className="h-9 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+            className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
           >
             Send
           </button>
@@ -177,7 +177,7 @@ function InfoRequestCard({ request, onSend, disabled }: { request: InfoRequest; 
                 setSent(true);
                 onSend("I haven't taken the SAT or ACT yet.");
               }}
-              className="h-9 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
             >
               Haven&apos;t taken one yet
             </button>
@@ -190,7 +190,7 @@ function InfoRequestCard({ request, onSend, disabled }: { request: InfoRequest; 
             <Link
               key={link.href}
               href={link.href}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-sun/40 bg-surface px-3.5 text-sm font-semibold text-sun-ink hover:bg-sun-soft"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-sun/40 bg-surface px-3.5 text-sm font-semibold text-sun-ink hover:bg-sun-soft"
             >
               {link.label} <ArrowUpRight aria-hidden className="size-3.5" />
             </Link>
@@ -457,10 +457,11 @@ export function MessageBubble({
     );
   }
 
-  const suggestions = metadata.career_suggestions ?? [];
+  // At most one card and three chips per reply, however many arrive.
+  const suggestions = (metadata.career_suggestions ?? []).slice(0, 1);
   const actions = metadata.suggested_actions ?? [];
   const facts = metadata.proposed_facts ?? [];
-  const quickReplies = isLast ? metadata.quick_replies ?? [] : [];
+  const quickReplies = isLast ? (metadata.quick_replies ?? []).slice(0, 3) : [];
 
   // No entrance animation: the reply streams in, and the saved message that
   // replaces the streamed one must not flash.
@@ -519,7 +520,7 @@ export function MessageBubble({
                     type="button"
                     disabled={disabled}
                     onClick={() => onQuickReply(reply)}
-                    className="rounded-full border border-primary/20 bg-surface px-3.5 py-1.5 text-sm font-medium text-primary-ink transition-colors hover:border-primary/50 hover:bg-primary-soft disabled:opacity-60"
+                    className="min-h-11 rounded-full border border-primary/20 bg-surface px-4 py-2 text-sm font-medium text-primary-ink transition-colors hover:border-primary/50 hover:bg-primary-soft disabled:opacity-60"
                   >
                     {reply}
                   </button>
@@ -556,7 +557,7 @@ export function MessageBubble({
                 type="button"
                 disabled={disabled}
                 onClick={() => onQuickReply(reply)}
-                className="rounded-full border border-primary/25 bg-primary-softer px-3.5 py-1.5 text-sm font-medium text-primary-ink transition-colors hover:border-primary/50 hover:bg-primary-soft disabled:opacity-60"
+                className="min-h-11 rounded-full border border-primary/25 bg-primary-softer px-4 py-2 text-sm font-medium text-primary-ink transition-colors hover:border-primary/50 hover:bg-primary-soft disabled:opacity-60"
               >
                 {reply}
               </button>
@@ -584,7 +585,7 @@ export function MessageBubble({
                 type="button"
                 disabled={disabled}
                 onClick={() => onQuickReply(`Yes, update My Path: ${metadata.proposed_change}`)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
               >
                 <Check aria-hidden className="size-4" /> Yes, make a new version
               </button>
@@ -592,7 +593,7 @@ export function MessageBubble({
                 type="button"
                 disabled={disabled}
                 onClick={() => onQuickReply("Not yet, let's keep talking about it.")}
-                className="inline-flex h-9 items-center rounded-full border border-line-strong bg-surface px-4 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+                className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
               >
                 Not yet
               </button>
@@ -623,7 +624,7 @@ export function MessageBubble({
                   type="button"
                   disabled={disabled}
                   onClick={() => onAction(action)}
-                  className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:border-pink/40 hover:bg-pink-soft disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:border-pink/40 hover:bg-pink-soft disabled:opacity-60"
                 >
                   <Icon aria-hidden className="size-4 text-pink" />
                   {meta.label}

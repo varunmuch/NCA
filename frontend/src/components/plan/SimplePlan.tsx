@@ -166,7 +166,8 @@ export function SimplePlan({
   const careers = content.careers ?? [];
   const [editing, setEditing] = useState<PlanStep[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const done = steps.filter((_, index) => plan.task_status[String(taskIds[index])] === "done").length;
+  const done = steps.filter((step, index) => !step.past && plan.task_status[String(taskIds[index])] === "done").length;
+  const currentCount = steps.filter((step) => !step.past).length;
   const sources = [...new Set(careers.flatMap((career) => [career.pay_source, career.outlook_source]).filter(Boolean))];
 
   const pathway = content.pathway;
@@ -203,7 +204,7 @@ export function SimplePlan({
                 </h2>
                 <p className="mt-1 text-sm text-ink-muted">
                   {saved
-                    ? `${done} of ${steps.length} done.`
+                    ? `${done} of ${currentCount} done.`
                     : "Save the plan to check these off as you go."}
                   {content.stage ? ` ${stageLabel(content.stage.grade, content.stage.name)}.` : ""}
                 </p>
@@ -218,12 +219,12 @@ export function SimplePlan({
             </div>
 
             <ol className="mt-5 space-y-4">
-              {steps.map((step, index) => {
+              {[...steps.map((step, index) => ({ step, index })).filter((entry) => !entry.step.past), ...steps.map((step, index) => ({ step, index })).filter((entry) => entry.step.past)].map(({ step, index }) => {
                 const taskId = taskIds[index];
                 const isDone = Boolean(taskId) && plan.task_status[String(taskId)] === "done";
 
                 return (
-                  <li key={`${step.title}-${index}`} className="flex gap-4">
+                  <li key={`${step.title}-${index}`} className={`flex gap-4 ${step.past ? "opacity-80" : ""}`}>
                     {saved && taskId ? (
                       <button
                         type="button"
@@ -232,7 +233,7 @@ export function SimplePlan({
                         aria-label={`Mark "${step.title}" ${isDone ? "not done" : "done"}`}
                         disabled={taskBusy === taskId}
                         onClick={() => onToggle(taskId)}
-                        className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50 ${
+                        className={`mt-0.5 relative flex size-7 shrink-0 items-center justify-center rounded-full border-2 after:absolute after:-inset-2 after:content-[''] transition-colors disabled:opacity-50 ${
                           isDone ? "border-accent bg-accent text-on-accent" : "border-line-strong hover:border-accent"
                         }`}
                       >
@@ -244,7 +245,10 @@ export function SimplePlan({
                       </span>
                     )}
                     <div>
-                      <p className={`font-semibold leading-snug ${isDone ? "text-ink-muted line-through" : "text-ink"}`}>{step.title}</p>
+                      {step.past && (
+                        <p className="mb-0.5 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">This date has passed</p>
+                      )}
+                      <p className={`font-semibold leading-snug ${isDone || step.past ? "text-ink-muted" : "text-ink"} ${isDone ? "line-through" : ""}`}>{step.title}</p>
                       {step.why && <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{step.why}</p>}
                       {step.how && (
                         <p className="mt-1.5 rounded-lg bg-surface-2 px-3 py-2 text-sm leading-relaxed text-ink">
@@ -272,10 +276,13 @@ export function SimplePlan({
                         const step = typeof item === "string" ? { text: item } : item;
 
                         return (
-                          <li key={`${step.text}-${index}`} className="flex gap-2.5">
+                          <li key={`${step.text}-${index}`} className={`flex gap-2.5 ${"past" in step && step.past ? "opacity-80" : ""}`}>
                             <span aria-hidden className="mt-2 size-2 shrink-0 rounded-full bg-primary" />
                             <div>
-                              <p className="text-ink">{step.text}</p>
+                              {"past" in step && step.past && (
+                                <p className="mb-0.5 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">This date has passed</p>
+                              )}
+                              <p className={"past" in step && step.past ? "text-ink-muted" : "text-ink"}>{step.text}</p>
                               {"how" in step && step.how && <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{step.how}</p>}
                               {"resource" in step && step.resource && <ResourceChip resource={step.resource} />}
                             </div>

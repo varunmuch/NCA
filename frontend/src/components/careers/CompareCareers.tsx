@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/Feedback";
 import { preparationLabel } from "@/lib/format";
 import type { CareerDetail } from "@/types/cie";
 
-import { FamilyIcon } from "./CareerCard";
+import { FamilyIcon, GrowthText, careerFacts, money } from "./CareerCard";
 
 const ROWS: { label: string; render: (career: CareerDetail) => React.ReactNode }[] = [
   { label: "What they do", render: (career) => <p className="leading-relaxed">{career.description}</p> },
@@ -30,17 +30,51 @@ const ROWS: { label: string; render: (career: CareerDetail) => React.ReactNode }
     render: (career) =>
       career.common_education[0] ? `${career.common_education[0].level} (${career.common_education[0].percent}%)` : "—",
   },
+  {
+    label: "Median pay",
+    render: (career) => {
+      const { usPay, flPay } = careerFacts(career);
+      if (usPay == null && flPay == null) return "—";
+      return (
+        <span>
+          {flPay != null && <span className="block">Florida: {money(flPay)}</span>}
+          {usPay != null && <span className="block">US: {money(usPay)}</span>}
+        </span>
+      );
+    },
+  },
+  {
+    label: "Job growth, 10 years",
+    render: (career) => (career.growth_pct != null ? <GrowthText value={career.growth_pct} /> : "—"),
+  },
+  { label: "Typical education (sourced)", render: (career) => career.education || "—" },
+  {
+    label: "Source",
+    render: (career) =>
+      career.source || career.as_of ? (
+        <span className="text-xs text-ink-muted">
+          {career.source}
+          {career.as_of ? `, as of ${career.as_of}` : ""}
+        </span>
+      ) : (
+        "—"
+      ),
+  },
 ];
 
 export function CompareCareers({ careers }: { careers: CareerDetail[] }) {
   if (careers.length < 2) {
     return (
-      <EmptyState
-        icon={<ArrowLeft aria-hidden className="size-5" />}
+      <div className="space-y-6">
+        <PageHeader eyebrow="Compare" title="Compare careers" />
+        <EmptyState
+          headingLevel="h2"
+          icon={<ArrowLeft aria-hidden className="size-5" />}
         title="Pick at least two careers"
         description="Select careers on the Explore page to compare them side by side."
         action={<ButtonLink href="/explore">Explore careers</ButtonLink>}
-      />
+        />
+      </div>
     );
   }
 

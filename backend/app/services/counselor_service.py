@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
+from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -113,6 +113,8 @@ MODULE_ACTIONS = {
 
 # Limits the validator enforces on every reply.
 MAX_CAREER_SUGGESTIONS = 2
+MAX_CARDS = 1  # chat-quality: one career or college card per reply
+MAX_CHIPS = 3  # and three quick-reply chips
 MAX_QUICK_REPLIES = 3
 MAX_ACTIONS = 3
 
@@ -270,6 +272,22 @@ def _quote_in_message(evidence: str, message: str) -> bool:
     return bool(evidence_norm) and evidence_norm in normalize(message)
 
 
+def _tidy_markdown_legacy(text: str) -> str:
+    """The normalizer as it was before chat-quality; care turns keep using exactly this."""
+
+    text = re.sub(r"\*{3,}", "**", text)
+    text = re.sub(r"\*\*\s+([^*\n]+?)\s+\*\*", r"**\1**", text)
+
+    if "\n" in text:
+        return text.strip()
+
+    text = re.sub(r"\s+(\d{1,2})\.\s+(?=\*\*|[A-Z])", r"\n\1. ", text)
+    text = re.sub(r"\s+-\s+(?=\*\*)", "\n- ", text)
+    text = re.sub(r"(:)\n", r"\1\n\n", text, count=1)
+
+    return text.strip()
+
+
 def _tidy_markdown(text: str) -> str:
     """
     Guided JSON decoding sometimes drops newlines. Put inline list items
@@ -281,8 +299,16 @@ def _tidy_markdown(text: str) -> str:
     text = re.sub(r"\*{3,}", "**", text)
     text = re.sub(r"\*\*\s+([^*\n]+?)\s+\*\*", r"**\1**", text)
 
+    # Fragments glued together by the decoder: "styles.2. Explore", "Next Steps1.Upload", "portfolio:Even".
+    text = re.sub(r"(?<=[a-z]{3})(\d{1,2})\.(?=[A-Z])", r"\n\1. ", text)
+    text = re.sub(r"(?<=[.!?:])[ \t]*(\d{1,2})[.)][ \t]*(?=\*\*|[A-Z])", r"\n\1. ", text)
+    text = re.sub(r"(?<=[a-z]):(?=[A-Z])", ": ", text)
+    # One marker style: "1)" and bullets become "1." and "-".
+    text = re.sub(r"(?m)^(\s*)(\d{1,2})\)\s+", r"\1\2. ", text)
+    text = re.sub(r"(?m)^(\s*)[\u2022]\s+", r"\1- ", text)
+
     if "\n" in text:
-        return text.strip()
+        return _blank_before_lists(text.strip())
 
     text = re.sub(r"\s+(\d{1,2})\.\s+(?=\*\*|[A-Z])", r"\n\1. ", text)
     text = re.sub(r"\s+-\s+(?=\*\*)", "\n- ", text)
@@ -291,7 +317,24 @@ def _tidy_markdown(text: str) -> str:
     # we can't detect reliably, so only separate the intro from the list.
     text = re.sub(r"(:)\n", r"\1\n\n", text, count=1)
 
-    return text.strip()
+    return _blank_before_lists(text.strip())
+
+
+def _blank_before_lists(text: str) -> str:
+    """A list starts on its own line after a blank line, so Markdown renders it as a list."""
+
+    lines = text.split("\n")
+    out: list[str] = []
+
+    for line in lines:
+        is_item = bool(re.match(r"^\s*(?:[-*]\s+|\d{1,2}\.\s+)\S", line))
+
+        if is_item and out and out[-1].strip() and not re.match(r"^\s*(?:[-*]\s+|\d{1,2}\.\s+)\S", out[-1]):
+            out.append("")
+
+        out.append(line)
+
+    return "\n".join(out)
 
 
 def _drop_trailing_question(reply: str, follow_up: str) -> str:
@@ -326,6 +369,8 @@ def _validate_output(
     allow_careers: bool = True,
     recalled: str = "",
     allow: str | None = "",
+    career_facts: dict | None = None,
+    actions: list[dict] | None = None,
 ) -> dict:
     """
     Check everything the model proposed. With a corpus (the streamed chat
@@ -341,7 +386,7 @@ def _validate_output(
     candidate_slugs = {candidate["slug"] for candidate in candidates}
     follow_up = output.get("follow_up_question", "")
     reply = _drop_filler_questions(
-        _drop_trailing_question(_tidy_markdown(output.get("reply", "")), follow_up)
+        _drop_trailing_question((_tidy_markdown if allow is not None else _tidy_markdown_legacy)(output.get("reply", "")), follow_up)
     )
     removed: list[dict] = []
 
@@ -349,6 +394,18 @@ def _validate_output(
         # Every catalog career, not only this turn's sources: a figure given
         # for any named career must be that career's own.
         reply, removed = grounding.ground_reply(reply, corpus, list(career_catalog.career_scopes()), recalled=recalled)
+
+        # Chat-quality checks (never passed on a care turn): career facts match this turn's data, no unbacked action claims.
+        if career_facts is not None:
+            reply = grounding.check_career_facts(reply, career_facts)
+
+        if actions is not None:
+            reply = grounding.check_action_claims(reply, actions)
+
+        # Never hand back an empty reply after sentences were removed.
+        if not reply.strip():
+            reply = grounding.NOTE
+
         output = {**output, "career_suggestions": careers_in_reply(reply) if allow_careers else []}
 
     known = {source["id"]: source for source in sources or []}
@@ -893,6 +950,8 @@ async def run_turn_stream(
     agent_actions: list[dict] = []
     info_request: dict | None = None
     opening = ""
+    direct_answer = False
+    deadline_text = ""
 
     # A student in crisis or distress gets care, not tasks: decided before any
     # side effect so no page opens and no step is added on this turn.
@@ -936,7 +995,12 @@ async def run_turn_stream(
             latest = after if updates else record
             info_request = info_needs.needs_for(text, latest, await _asked_before(conversation.id))
 
-            if info_request:
+            # A scholarship or deadline question the cache and deadlines.json can answer is answered first (see below).
+            grade = next_step_service.grade_number(str((await get_profile_dict(student_id)).get("grade_level") or ""))
+            deadline_text = scholarship_answers.deadlines_text(text, grade) if scholarship_answers.is_deadline_question(text) or scholarship_lookup.is_scholarship_question(text) else ""
+            direct_answer = bool(info_request) and scholarship_answers.answerable(text, deadline_text)
+
+            if info_request and not direct_answer:
                 opening = (opening + info_request["question"] + " You can add it below, and I'll use it right away.").strip() + " "
         except Exception:
             logger.exception("Record update failed; answering without it")
@@ -960,6 +1024,14 @@ async def run_turn_stream(
         context["scholarship_question"] = True
 
         timer.lap("scholarship_lookup")
+
+    # Approved deadlines that fit the question and grade are facts for this turn (with source and as-of date).
+    if not care and not retry_module(action) and (scholarship_lookup.is_scholarship_question(text) or scholarship_answers.is_deadline_question(text)):
+        try:
+            grade = next_step_service.grade_number(str((context.get("profile") or {}).get("grade_level") or ""))
+            context["deadlines_text"] = scholarship_answers.deadlines_text(text, grade)
+        except Exception as exc:
+            logger.warning("Deadline facts failed: %s", type(exc).__name__)
 
     # The floating counselor knows the page it was opened on.
     if page:
@@ -1071,6 +1143,8 @@ async def run_turn_stream(
                 recalled=recalled_corpus(context),
                 sources=context.get("sources"),
                 allow=None if care else "",
+                career_facts=None if care else career_catalog.turn_career_facts(context.get("sources") or []),
+                actions=None if care else [*agent_actions, *({"kind": "record_update"} for _ in record_changes)],
                 # Discover before recommending: no cards until we know enough,
                 # unless the student asked about a specific career.
                 allow_careers=not care
@@ -1086,8 +1160,27 @@ async def run_turn_stream(
                 output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names)
                 output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], awards)]
 
+                # An award that is in neither the cache nor this turn's pages is answered in code, never treated as real.
+                unknown = scholarship_answers.unknown_awards(text, scholarship_answers.known_names() + names, context.get("scholarship_corpus", ""))
+                output["reply"] = scholarship_answers.apply_unknown_awards(output["reply"], text, unknown, scholarship_lookup.named_colleges(text))
+
+                if unknown:
+                    output["sources"] = []
+
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
+
+            if not care:
+                # Whole sentences only; no empty items or headings left behind.
+                output["reply"] = grounding.tidy_markup(output["reply"]) or output["reply"]
+
+            if direct_answer and info_request and not care:
+                # The answer came first; what would sharpen it is one short optional line after it.
+                optional = scholarship_answers.optional_line(info_request)
+
+                if optional:
+                    yield {"event": "delta", "text": "\n\n" + optional}
+                    output["reply"] = output["reply"].rstrip() + "\n\n" + optional
 
             stuck = not care and unstuck.is_stuck(text, extras)
 
@@ -1099,12 +1192,14 @@ async def run_turn_stream(
                 # The reply ends with the same next step Home shows, unless it asks its one question.
                 step = await next_step_service.counselor_step(student_id)
                 tailed = next_step_service.with_next_step_tail(
-                    output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text)
+                    output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text), user_text=text
                 )
 
                 if tailed != output["reply"]:
-                    yield {"event": "delta", "text": tailed[len(output["reply"]):]}
-                    output["reply"] = tailed
+                    if tailed.startswith(output["reply"]):
+                        yield {"event": "delta", "text": tailed[len(output["reply"]):]}
+
+                    output["reply"] = tailed  # a dropped conflicting step shows in the final message
 
             if care:
                 # No buttons pulling toward plans or careers in a crisis turn, and no facts to save.
@@ -1246,6 +1341,8 @@ async def run_turn_stream(
     if "module" in output:
         metadata["module"] = output["module"]
 
+    _cap_extras(metadata)
+
     assistant_message = await add_message(
         student_id,
         conversation.id,
@@ -1280,6 +1377,19 @@ async def run_turn_stream(
         "user_message": message_to_dict(user_message),
         "assistant_message": message_to_dict(assistant_message),
     }
+
+
+def _cap_extras(metadata: dict) -> None:
+    """Every chat path: at most 3 quick-reply chips and 1 card (a college card replaces a career card)."""
+
+    if metadata.get("quick_replies"):
+        metadata["quick_replies"] = list(metadata["quick_replies"])[:MAX_CHIPS]
+
+    if metadata.get("colleges"):
+        metadata["colleges"] = list(metadata["colleges"])[:MAX_CARDS]
+        metadata["career_suggestions"] = []
+    elif metadata.get("career_suggestions"):
+        metadata["career_suggestions"] = list(metadata["career_suggestions"])[:MAX_CARDS]
 
 
 def _lead_sources_with(context: dict, page: dict | None) -> None:

@@ -12,7 +12,7 @@ import re
 import logging
 from contextvars import ContextVar
 import json
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -21,7 +21,7 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.core.llm import LLMError, background_json
 from app.db.models import CareerPlan, ProgressTask, ProgressTimeline
-from app.services import safety, agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, student_record, text_clean
+from app.services import safety, agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, stale_dates, student_record, text_clean
 from app.services.context_service import build_context, college_text, context_block, grounding_corpus, target_majors
 from app.services.student_service import get_profile_dict, save_profile_dict
 
@@ -1248,6 +1248,7 @@ async def get_plan_detail(student_id: str, plan_id: str) -> dict:
             ).all()
             task_status = {task_id: status for task_id, status in rows}
 
+    data["content"] = stale_dates.flag_content(data.get("content"), date.today())  # past-dated items are flagged, never deleted
     data["versions"] = [plan_to_dict(version, include_content=False) for version in versions]
     data["task_status"] = {str(task_id): status for task_id, status in task_status.items()}
     data["timeline_id"] = timeline.id if timeline else None

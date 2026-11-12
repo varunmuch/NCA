@@ -6,7 +6,7 @@ account on a reserved test domain, optionally seeded so pages look lived
 in, and deletes it (with everything it owns) afterwards.
 
 Usage (from backend/):
-  .venv/bin/python -m scripts.ui_test_account create            # empty account
+  .venv/bin/python -m scripts.ui_test_account create            # empty profile: no interests, quiz, plan; onboarding not done
   .venv/bin/python -m scripts.ui_test_account create --seed     # profile, quiz, saved career, plan
   .venv/bin/python -m scripts.ui_test_account delete EMAIL
   .venv/bin/python -m scripts.ui_test_account delete-all        # every ui-test account
@@ -67,9 +67,9 @@ async def create(seed: bool) -> dict:
     account = await signup_with_password(email, password, "Sam Rivera")
     student_id = account["student_id"]
 
-    await save_profile_dict(student_id, PROFILE)
-
     if seed:
+        # Only a seeded account has the art profile; without --seed the profile stays empty and onboarding is not done.
+        await save_profile_dict(student_id, PROFILE)
         scores, details = interest_quiz.score(_quiz_answers())
         await save_profile_dict(
             student_id,

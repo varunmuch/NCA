@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app.core.database import AsyncSessionLocal
-from app.services import text_clean
+from app.services import stale_dates, text_clean
 
 DEADLINES_PATH = Path(__file__).resolve().parents[1] / "data" / "deadlines.json"
 DEADLINE_FIELDS = ("id", "title", "date", "grades", "source", "url", "as_of")
@@ -155,6 +155,16 @@ def deadline_candidates(deadlines: list[dict], grade: int | None, today: date) -
     return steps
 
 
+def is_undecided(profile: dict) -> bool:
+    """Undecided = no confirmed career goal and no quiz result (the same words in chat-quality and discovery-first)."""
+
+    return not str(profile.get("career_aspiration") or "").strip() and not profile.get("interest_scores")
+
+
+# An undecided student sees discovery before the transcript (0.95); anyone with a goal or a quiz result keeps today's order.
+UNDECIDED_QUIZ_IMPORTANCE = 0.97
+
+
 def setup_candidates(profile: dict, record: dict, plan: dict | None, pending_facts: int) -> list[dict]:
     """Today's fixed Home ladder, as candidates: each is a step only while it's unfinished."""
 
@@ -171,7 +181,7 @@ def setup_candidates(profile: dict, record: dict, plan: dict | None, pending_fac
         steps.append(_step("setup:resume", "resume", "Add your resume, with everything you've done", "Clubs, sports, jobs, babysitting, volunteering with hours, projects, awards. It all counts, and it all shapes your advice.", ["List what you've done", "Add hours where you know them", "Upload it in your profile"], 20, "Your resume shows in your profile.", "/profile#documents", "Add my resume", importance=0.9))
 
     if not profile.get("interest_scores") or not record.get("major_minor"):
-        steps.append(_step("setup:quiz", "quiz", "Take the interest quiz to find your major and minor", "You'll get your interest type and a major and minor picked from your grades, resume and answers.", ["Answer about 8 minutes of questions", "Read your result"], 10, "You can see your major and minor.", "/discover", "Start the quiz", importance=0.85))
+        steps.append(_step("setup:quiz", "quiz", "Take the interest quiz to find your major and minor", "You'll get your interest type and a major and minor picked from your grades, resume and answers.", ["Answer about 8 minutes of questions", "Read your result"], 10, "You can see your major and minor.", "/discover", "Start the quiz", importance=UNDECIDED_QUIZ_IMPORTANCE if is_undecided(profile) else 0.85))
 
     if plan is None:
         steps.append(_step("setup:plan", "plan", "Build My Path", "Your major and minor, the classes to take next, colleges to aim for with scholarships, and three steps for this month.", ["Open Build My Path", "Answer a couple of questions"], 10, "You have a saved plan.", "/plan", "Build My Path", importance=0.8))
@@ -201,6 +211,9 @@ def task_candidates(tasks: list[dict], plan: dict | None, today: date) -> list[d
     steps = []
 
     for task in tasks[:10]:
+        if stale_dates.is_past(task["title"], today):
+            continue  # expired ("... in October" on Nov 12): it stays in the plan but is never today's step
+
         urgency = 0.0
 
         if task.get("due_date"):
@@ -280,12 +293,27 @@ def rank(candidates: list[dict], hidden: set[str], away_days: int = 0) -> dict:
     return {"primary": public(ordered[0]), "alternatives": [public(step) for step in ordered[1:3]]}
 
 
-def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: str = "") -> str:
+ASKS_NEXT = re.compile(r"\b(what (?:should|do|can) i (?:do|work on|start)(?: next| now| first)?|what(?:'s| is) (?:my )?next|next step|where (?:do|should) i (?:start|begin)|what now|what's next)\b", re.I)
+# A step the reply already gives on its own: the footer would be a second one.
+OWN_STEP = re.compile(r"\b(your next step|next step is|a good next step|the next step|start (?:by|with)|begin (?:by|with)|i(?:'d| would) (?:suggest|recommend)|i recommend|try (?:to|this)|here's (?:a|one) (?:small )?step)\b", re.I)
+FOOTER = "Your next step:"
+
+
+def asks_next_step(text: str) -> bool:
+    return bool(ASKS_NEXT.search(text or ""))
+
+
+def has_own_step(reply: str) -> bool:
+    return bool(OWN_STEP.search(reply or ""))
+
+
+def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: str = "", user_text: str = "") -> str:
     """
-    Every normal reply names the student's next step, so chat and Home never disagree, even when
-    the reply also asks its one question (the question stays in the body). The title can come from
-    stored plan or model text and is added after grounding and the script scrub, so it is scrubbed
-    here (care turns, info requests and module turns never call this).
+    Chat's one next step is Home's step, as one footer, shown at most once. It is added only when
+    the reply has no concrete step of its own, or when the student asked what to do next. It is
+    never added twice (the reply is already streamed, so earlier text is never rewritten here). The title can come from stored plan or model text and is added after grounding
+    and the script scrub, so it is scrubbed here (care turns, info requests and module turns never
+    call this).
     """
 
     del follow_up  # kept for callers; a follow-up question no longer suppresses the step
@@ -298,7 +326,28 @@ def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: st
     if not title:
         return reply
 
-    return f"{reply.rstrip()}\n\nYour next step: {title}."
+    asked = asks_next_step(user_text)
+
+    if not asked:
+        if FOOTER.lower() in reply.lower() or has_own_step(reply):
+            return reply  # already there (or the reply gives its own step): never a second footer
+
+        return f"{reply.rstrip()}\n\n{FOOTER} {title}."
+
+    # The student asked what's next: Home's step is the one step. A different step the reply
+    # proposes is dropped whole (crisis sentences are never touched), then Home's is added once.
+    from app.services import grounding
+
+    def conflicting(sentence: str) -> str | None:
+        named = OWN_STEP.search(sentence) or re.search(r"\bnext step\b", sentence, re.I)
+        return None if named and title.lower() not in sentence.lower() else sentence
+
+    reply = grounding.edit_sentences(reply, conflicting)
+
+    if title.lower() in reply.lower():
+        return reply
+
+    return f"{reply.rstrip()}\n\n{FOOTER} {title}."
 
 
 async def _load_events(student_id: str) -> list[dict]:

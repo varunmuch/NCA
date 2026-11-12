@@ -56,21 +56,26 @@ export function RoadmapPath({
 
               {horizon.steps.length > 0 && (
                 <ul className="mt-3 space-y-3">
-                  {horizon.steps.map((step) => {
+                  {[...horizon.steps.filter((step) => !step.past), ...horizon.steps.filter((step) => step.past)].map((step) => {
                     const id = `step-${step.key}`;
 
                     return (
-                      <li key={step.key} className="flex gap-3">
+                      <li key={step.key} className={`flex gap-3 ${step.past ? "opacity-80" : ""}`}>
+                        <label htmlFor={id} className="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
                         <input
                           id={id}
                           type="checkbox"
                           checked={step.done}
                           disabled={busyKey === step.key}
                           onChange={(event) => onToggle(step.key, event.target.checked)}
-                          className="mt-1 size-5 shrink-0 accent-[var(--color-primary)]"
+                          className="size-5 shrink-0 accent-[var(--color-primary)]"
                         />
+                        </label>
                         <div className="min-w-0">
-                          <label htmlFor={id} className={`font-medium ${step.done ? "text-ink-muted line-through" : "text-ink"}`}>
+                          {step.past && (
+                            <p className="mb-0.5 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">This date has passed</p>
+                          )}
+                          <label htmlFor={id} className={`block font-medium ${step.done ? "text-ink-muted line-through" : step.past ? "text-ink-muted" : "text-ink"}`}>
                             {step.title}
                           </label>
                           <p className="text-sm leading-relaxed text-ink-muted">

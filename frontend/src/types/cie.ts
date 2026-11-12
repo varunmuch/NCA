@@ -180,6 +180,17 @@ export type CareerSummary = {
   interests: string[];
   interest_labels: string[];
   job_zone: number | null;
+  // Sourced numbers from the catalog; null when we don't have them.
+  median_pay_us?: number | null;
+  median_pay_fl?: number | null;
+  pay_p10_us?: number | null;
+  pay_p90_us?: number | null;
+  pay_p10_fl?: number | null;
+  pay_p90_fl?: number | null;
+  growth_pct?: number | null;
+  education?: string | null;
+  source?: string | null;
+  as_of?: string | null;
   saved?: boolean;
   match_reasons?: string[];
   match_score?: number;
@@ -378,10 +389,10 @@ export type PlanContent = {
 
 export type PlanResource = { id: string; title: string; url: string; description: string; kind: string };
 
-export type PlanStep = { title: string; why: string; how?: string; resource?: PlanResource | null };
+export type PlanStep = { title: string; why: string; how?: string; resource?: PlanResource | null; past?: boolean };
 
 // Older plans have text steps; newer ones say how, with a real opportunity.
-export type PlanYearStep = string | { text: string; how?: string; resource?: PlanResource | null };
+export type PlanYearStep = string | { text: string; how?: string; resource?: PlanResource | null; past?: boolean };
 
 // A plan career: why from the plan, pay and education from BLS data.
 export type PlanCareer = {
@@ -577,7 +588,7 @@ export type CostCompareResponse = { colleges: CollegeCostCompare[]; unknown_ids:
 
 export type RoadmapDate = { title: string; date: string; source: string; url: string; as_of: string };
 
-export type RoadmapStep = NextStep & { key: string; done: boolean };
+export type RoadmapStep = NextStep & { key: string; done: boolean; past?: boolean };
 
 export type RoadmapHorizon = {
   key: string;

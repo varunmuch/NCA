@@ -101,7 +101,7 @@ function CheckButton({
       aria-label={label}
       disabled={disabled}
       onClick={onToggle}
-      className={`flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50 ${
+      className={`relative flex size-7 shrink-0 items-center justify-center rounded-full border-2 after:absolute after:-inset-2 after:content-[''] transition-colors disabled:opacity-50 ${
         done ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface hover:border-accent"
       }`}
     >
@@ -351,7 +351,7 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
                     aria-label={`Mark "${action}" ${done ? "not done" : "done"}`}
                     disabled={taskBusy === taskId}
                     onClick={() => toggleTask(taskId)}
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-full border-2 ${
+                    className={`relative flex size-7 shrink-0 items-center justify-center rounded-full border-2 after:absolute after:-inset-2 after:content-[''] ${
                       done ? "border-accent bg-accent" : "border-canvas/40 hover:border-canvas"
                     }`}
                   >

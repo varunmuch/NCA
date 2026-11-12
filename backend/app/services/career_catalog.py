@@ -248,6 +248,49 @@ def facts_text(slug: str) -> str:
     return " ".join(lines)
 
 
+def turn_career_facts(sources: list[dict]) -> dict[str, dict]:
+    """
+    The figures of the careers whose catalog data was given to the model this turn, keyed by
+    career slug, in the shape grounding.check_career_facts reads.
+    """
+
+    out = {}
+
+    for source in sources or []:
+        slug = source.get("slug", "")
+        career = get_career(slug) if slug else None
+        data = career_facts(slug) if slug else None
+
+        if not career or not data:
+            continue
+
+        national = (data.get("wages") or {}).get("national") or {}
+        florida = (data.get("wages") or {}).get("florida") or {}
+        outlook = data.get("outlook") or {}
+        sources_info = data.get("sources") or {}
+        education = data.get("education") or {}
+
+        out[slug] = {
+            "title": career["title"],
+            "growth_percent": outlook.get("growth_percent"),
+            "period": _years(outlook.get("period")),
+            "outlook_source": (sources_info.get("outlook") or {}).get("name", ""),
+            "median_us": national.get("annual_median"),
+            "median_fl": florida.get("annual_median"),
+            "p10_us": national.get("annual_p10"),
+            "p90_us": national.get("annual_p90"),
+            "p10_fl": florida.get("annual_p10"),
+            "p90_fl": florida.get("annual_p90"),
+            "hourly_us": national.get("hourly_median"),
+            "hourly_fl": florida.get("hourly_median"),
+            "education": " ".join(
+                str(part) for part in (education.get("typical_entry"), career.get("education_summary"), career.get("preparation")) if part
+            ),
+        }
+
+    return out
+
+
 @lru_cache(maxsize=1)
 def career_scopes() -> tuple[tuple[str, str], ...]:
     """
@@ -300,8 +343,36 @@ def family_label(key: str) -> str:
     return key
 
 
+def sourced_numbers(slug: str) -> dict:
+    """
+    Pay, growth and typical education for a career card or the Compare page, straight from the
+    sourced catalog data (the same fields the detail page reads). Each is None when the data has
+    none: nothing is estimated. source and as_of say where and when the numbers were retrieved.
+    """
+
+    data = career_facts(slug) or {}
+    wages = data.get("wages") or {}
+    national, florida = wages.get("national") or {}, wages.get("florida") or {}
+    sources = data.get("sources") or {}
+    has_any = bool(national or florida or data.get("outlook") or data.get("education"))
+
+    return {
+        "median_pay_us": national.get("annual_median"),
+        "median_pay_fl": florida.get("annual_median"),
+        "pay_p10_us": national.get("annual_p10"),
+        "pay_p90_us": national.get("annual_p90"),
+        "pay_p10_fl": florida.get("annual_p10"),
+        "pay_p90_fl": florida.get("annual_p90"),
+        "growth_pct": (data.get("outlook") or {}).get("growth_percent"),
+        "education": (data.get("education") or {}).get("typical_entry"),
+        "source": (sources.get("wages") or {}).get("name") if has_any else None,
+        "as_of": data.get("retrieved") if has_any else None,
+    }
+
+
 def summary(career: dict) -> dict:
     return {
+        **sourced_numbers(career["slug"]),
         "slug": career["slug"],
         "title": career["title"],
         "family": career["family"],

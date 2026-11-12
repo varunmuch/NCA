@@ -849,7 +849,7 @@ async def careers_compare(slugs: str, student_id: str = Student):
 
         if career:
             selected.append(
-                {**career, "family_label": career_catalog.family_label(career["family"])}
+                {**career, **career_catalog.sourced_numbers(career["slug"]), "family_label": career_catalog.family_label(career["family"])}
             )
 
     return {"careers": selected}

@@ -520,6 +520,7 @@ def grounding_corpus(context: dict, student_message: str) -> str:
             context["profile_text"],
             context.get("record_text", ""),
             context.get("college_text", ""),
+            context.get("deadlines_text", ""),
             context["documents_text"],
             context["candidates_text"],
             school_courses.catalog_text(with_description=True),
@@ -701,6 +702,11 @@ def context_block(context: dict) -> str:
         sections.append(
             "## Colleges and scholarships (official data; labels are the app's estimates for this student)\n"
             + context["college_text"]
+        )
+
+    if context.get("deadlines_text"):
+        sections.append(
+            "## Approved deadlines (official sources; give a date only from here, say when it was checked)\n" + context["deadlines_text"]
         )
 
     sections.append(

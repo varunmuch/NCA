@@ -121,7 +121,8 @@ def test_stream_events_arrive_in_order_and_reply_is_saved(fake_turn, monkeypatch
 
     metadata = saved["metadata"]
     # Cards: the first 2 catalog careers the reply names, with its own words.
-    assert [card["slug"] for card in metadata["career_suggestions"]] == ["registered-nurses", "graphic-designers"]
+    # chat-quality condition 5: at most one card per reply.
+    assert [card["slug"] for card in metadata["career_suggestions"]] == ["registered-nurses"]
     assert metadata["career_suggestions"][0]["why"].startswith("you said you like helping people")
     assert metadata["quick_replies"] == ["Yes", "No", "I'm not sure"]
     assert metadata["suggested_actions"] == ["build_plan"]

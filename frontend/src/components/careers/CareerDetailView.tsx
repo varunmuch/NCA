@@ -12,7 +12,7 @@ import {
   Wrench,
 } from "lucide-react";
 
-import { Badge, Card, SectionTitle } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Card";
 import { ButtonLink } from "@/components/ui/Button";
 import { preparationLabel } from "@/lib/format";
 import type { CareerDetail } from "@/types/cie";
@@ -22,6 +22,8 @@ import { FitReasons } from "@/components/explore/FitReasons";
 
 import { CareerCard, FamilyIcon, SaveCareerButton } from "./CareerCard";
 import { CareerFacts } from "./CareerFacts";
+import { CareerSection } from "./CareerSection";
+import { CareerSummaryTiles } from "./CareerSummaryTiles";
 import { SetGoalButton } from "./SetGoalButton";
 
 function Chips({ items, tone = "neutral" }: { items: string[]; tone?: "neutral" | "primary" }) {
@@ -97,6 +99,8 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
         </p>
       )}
 
+      <CareerSummaryTiles facts={career.facts} />
+
       {career.fit && <FitReasons fit={career.fit} />}
 
       {career.facts && <CareerFacts facts={career.facts} commonEducation={career.common_education} />}
@@ -105,15 +109,13 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Card className="p-6">
-            <h2 className="text-lg font-bold">What they do</h2>
-            <p className="mt-2 text-[17px] leading-relaxed text-ink">{career.description}</p>
-          </Card>
+          <CareerSection title="What they do" defaultOpen>
+            <p className="text-[17px] leading-relaxed text-ink">{career.description}</p>
+          </CareerSection>
 
           {career.tasks.length > 0 && (
-            <Card className="p-6">
-              <SectionTitle title="Typical responsibilities" icon={<ListChecks aria-hidden className="size-[18px]" />} />
-              <ul className="mt-4 space-y-3">
+            <CareerSection title="Typical responsibilities" icon={<ListChecks aria-hidden className="size-[18px]" />}>
+              <ul className="space-y-3">
                 {career.tasks.map((task) => (
                   <li key={task} className="flex gap-3 leading-relaxed text-ink">
                     <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-primary" />
@@ -121,11 +123,10 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </CareerSection>
           )}
 
-          <Card className="p-6">
-            <SectionTitle title="Skills and school subjects" icon={<Wrench aria-hidden className="size-[18px]" />} />
+          <CareerSection title="Skills and school subjects" icon={<Wrench aria-hidden className="size-[18px]" />}>
             {career.subjects.length > 0 && (
               <div className="mt-5">
                 <h3 className="text-sm font-semibold text-ink-muted">High school subjects that help</h3>
@@ -150,11 +151,10 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
                 </div>
               </div>
             )}
-          </Card>
+          </CareerSection>
 
-          <Card className="p-6">
-            <SectionTitle title="Education and training" icon={<GraduationCap aria-hidden className="size-[18px]" />} />
-            {career.preparation && <p className="mt-4 font-semibold">{career.preparation.replace(/^Job Zone [^:]+: /, "")}</p>}
+          <CareerSection title="Education and training" icon={<GraduationCap aria-hidden className="size-[18px]" />}>
+            {career.preparation && <p className="font-semibold">{career.preparation.replace(/^Job Zone [^:]+: /, "")}</p>}
             {career.education_summary && <p className="mt-1 leading-relaxed text-ink-muted">{career.education_summary}</p>}
             {career.common_education.length > 0 && (
               <div className="mt-5">
@@ -177,7 +177,7 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
             <p className="mt-5 text-sm leading-relaxed text-ink-muted">
               Paths differ from person to person. Community college, apprenticeships, certificates, and the military can all be ways in for many careers.
             </p>
-          </Card>
+          </CareerSection>
         </div>
 
         <aside className="space-y-6">

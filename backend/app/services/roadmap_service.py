@@ -27,7 +27,7 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.core.llm import background_json
 from app.services import pathways, text_clean
-from app.services import plan_stages
+from app.services import plan_stages, stale_dates
 from app.db.models import CareerRoadmap, ProgressTimeline
 from app.models.progress import ProgressTaskCreate, ProgressTimelineCreate
 from app.services import career_catalog, college_cost_service, next_step_service, update_queue
@@ -554,7 +554,7 @@ def drop_unsourced_dates(steps: list[str], sourced_dates: set[str]) -> list[str]
     return [step for step in steps if all(found in sourced_dates for found in DATE_IN_TEXT.findall(step))]
 
 
-def _roadmap_step(slug: str, horizon_key: str, goal: str, text: str, done: bool) -> dict:
+def _roadmap_step(slug: str, horizon_key: str, goal: str, text: str, done: bool, today: date | None = None) -> dict:
     title = next_step_service._words(text)
     minutes = HORIZON_MINUTES.get(horizon_key)
     how = [f"Set aside about {minutes} minutes.", f"Do this one thing: {title}", "Come back and check it off."] if minutes else []
@@ -573,6 +573,7 @@ def _roadmap_step(slug: str, horizon_key: str, goal: str, text: str, done: bool)
         "due_date": None,
         "source": None,
         "done": done,
+        "past": stale_dates.is_past(text, today or date.today()),  # flagged, never deleted: the student's history stays
     }
 
 

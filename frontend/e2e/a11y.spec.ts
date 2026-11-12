@@ -10,6 +10,7 @@ import { open } from "./helpers";
 const pages = [
   { name: "Home", path: "/" },
   { name: "Explore", path: "/explore" },
+  { name: "Career page", path: "/explore/graphic-designers" },
   { name: "My Path", path: "/plan" },
   { name: "Profile", path: "/profile" },
 ];
@@ -35,4 +36,9 @@ test("My Path with the Plan chat tab open has no serious accessibility problems"
   const serious = results.violations.filter((item) => item.impact === "serious" || item.impact === "critical");
 
   expect(serious.map((item) => `${item.id}: ${item.help} (${item.nodes.length})`)).toEqual([]);
+});
+
+test("the empty Compare page has exactly one h1", async ({ page }) => {
+  await open(page, "/explore/compare");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
 });

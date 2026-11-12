@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Info, RotateCcw } from "lucide-react";
 
 import { Button } from "./Button";
@@ -33,9 +33,11 @@ export function EmptyState({
   description,
   action,
   className = "",
+  headingLevel = "h3",
 }: {
   icon: ReactNode;
   title: string;
+  headingLevel?: "h2" | "h3";
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
@@ -47,7 +49,7 @@ export function EmptyState({
       <span className="flex size-12 items-center justify-center rounded-2xl bg-primary-softer text-primary">
         {icon}
       </span>
-      <h3 className="mt-4 text-base font-bold text-ink">{title}</h3>
+      {createElement(headingLevel, { className: "mt-4 text-base font-bold text-ink" }, title)}
       {description && (
         <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-ink-muted">{description}</p>
       )}

@@ -15,6 +15,8 @@ import {
   Leaf,
   Palette,
   Scale,
+  TrendingDown,
+  TrendingUp,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -184,6 +186,46 @@ function Highlight({ text, query }: { text: string; query?: string }) {
   );
 }
 
+export function money(value: number): string {
+  return `$${Math.round(value).toLocaleString("en-US")}`;
+}
+
+/** Pay, growth and education facts for a career. Missing values stay null; nothing is guessed. */
+export function careerFacts(career: CareerSummary) {
+  const fl = career.median_pay_fl ?? null;
+  const us = career.median_pay_us ?? null;
+  const pay = fl != null ? { label: "Florida median pay", value: money(fl) } : us != null ? { label: "US median pay", value: money(us) } : null;
+  return { pay, growth: career.growth_pct ?? null, education: career.education || null, usPay: us, flPay: fl };
+}
+
+export function GrowthText({ value }: { value: number }) {
+  const Icon = value < 0 ? TrendingDown : TrendingUp;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon aria-hidden className="size-3.5" />
+      {value > 0 ? "+" : ""}
+      {value}% growth
+      <span className="sr-only"> over 10 years</span>
+    </span>
+  );
+}
+
+function CareerFacts({ career }: { career: CareerSummary }) {
+  const { pay, growth, education } = careerFacts(career);
+  if (!pay && growth == null && !education) return null;
+  return (
+    <p data-testid="career-facts" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-ink-muted">
+      {pay && (
+        <span>
+          {pay.label} {pay.value}
+        </span>
+      )}
+      {growth != null && <GrowthText value={growth} />}
+      {education && <span>{education}</span>}
+    </p>
+  );
+}
+
 export function CareerCard({
   career,
   fit,
@@ -237,6 +279,8 @@ export function CareerCard({
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted">{career.description}</p>
       )}
 
+      <CareerFacts career={career} />
+
       {hint && (
         <p className="mt-2 line-clamp-2 border-l-2 border-line-strong pl-3 text-sm leading-relaxed text-ink-muted">
           <span className="font-semibold text-ink">{hint.field}: </span>
@@ -247,7 +291,7 @@ export function CareerCard({
       {onCompareToggle && (
         <div className="mt-3 flex items-center justify-between gap-2">
           <p className="truncate text-xs text-ink-soft">{career.subjects.slice(0, 2).join(" · ")}</p>
-          <label className="relative z-10 flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink-muted">
+          <label className="relative z-10 -my-1.5 flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink-muted">
             <input
               type="checkbox"
               checked={Boolean(compareSelected)}

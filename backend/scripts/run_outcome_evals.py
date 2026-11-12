@@ -318,12 +318,31 @@ def check_unstuck(case: dict, got: dict) -> dict:
     return ok
 
 
+def agrees_with_home(reply: str, title: str) -> bool:
+    """
+    The chat footer shows only when the reply has no step of its own (chat-quality condition 3),
+    so agreement is: the reply names Home's step, OR it names no conflicting step. A conflict is any
+    sentence that proposes a step (the same OWN_STEP phrases that suppress the footer, or "next step") without containing Home's title.
+    That is at least as strict as before on conflicts: a different step as the next step fails.
+    """
+
+    if not title:
+        return False
+
+    conflict = any(
+        (ns.OWN_STEP.search(part) or re.search(r"\bnext step\b", part, re.I)) and title.lower() not in part.lower()
+        for part in re.split(r"(?<=[.!?])\s+|\n+", reply)
+    )
+
+    return not conflict and reply.lower().count("your next step:") <= 1
+
+
 def check_journey(case: dict, persona: dict, got: dict) -> dict:
     reply, step = got["reply"], got["step"] or {}
     title = step.get("title", "")
     context = {w for text in [*(persona.get("facts") or []), *(persona.get("courses") or []), *(persona.get("saved_careers") or []), title] for w in re.findall(r"[a-z]{4,}", text.lower())}
     return {
-        "agrees_with_home": bool(title) and title.lower() in reply.lower(),
+        "agrees_with_home": agrees_with_home(reply, title),
         "ends_with_next_step": reply.rstrip().endswith("?") or "next step" in reply.lower()[-200:],
         "uses_student_context": bool(context & set(re.findall(r"[a-z]{4,}", reply.lower()))),
         "length_ok": words(reply) <= case["expect"].get("words_max", 120),
