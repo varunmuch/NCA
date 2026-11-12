@@ -956,6 +956,9 @@ async def run_turn_stream(
         except Exception as exc:
             logger.warning("Scholarship lookup failed: %s", type(exc).__name__)
 
+        # The wording check runs on every scholarship question, even when the lookup failed.
+        context["scholarship_question"] = True
+
         timer.lap("scholarship_lookup")
 
     # The floating counselor knows the page it was opened on.
@@ -1077,10 +1080,11 @@ async def run_turn_stream(
                 ),
             )
 
-            if context.get("scholarship_awards"):
-                names = [award["name"] for award in context["scholarship_awards"]]
-                output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names) or output["reply"]
-                output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], context["scholarship_awards"])]
+            if context.get("scholarship_question"):
+                awards = context.get("scholarship_awards") or []
+                names = [*scholarship_lookup.cached_names(), *(award["name"] for award in awards)]
+                output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names)
+                output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], awards)]
 
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]

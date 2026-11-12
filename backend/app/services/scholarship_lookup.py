@@ -21,6 +21,7 @@ import json
 import logging
 import re
 import time
+from collections import OrderedDict
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -56,7 +57,8 @@ STATE_AID_PAGES = (
 
 # url -> (stored_at, fetched_at, filtered text). Keyed by URL only, never by student.
 _PAGES: dict[str, tuple[float, str, str]] = {}
-_PROPOSED: set[tuple] = set()
+MAX_PROPOSED = 500
+_PROPOSED: OrderedDict = OrderedDict()  # bounded: oldest keys fall out
 
 
 def allowed_domains() -> list[str]:
@@ -76,7 +78,11 @@ def allowed(url: str) -> bool:
     try:
         parts = urlsplit(url)
         host = (parts.hostname or "").lower().rstrip(".")
+        port = parts.port
     except ValueError:
+        return False
+
+    if port not in (None, 443):
         return False
 
     if parts.scheme != "https" or not host or parts.username or parts.password:
@@ -254,6 +260,36 @@ def _host(url: str) -> str:
         return "?"
 
 
+class _Page:
+    def __init__(self, status_code, headers, body, encoding):
+        self.status_code, self.headers, self.body, self.encoding = status_code, headers, body, encoding
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> _Page:
+    """One GET, streamed: a body over MAX_BYTES is refused by Content-Length or cut off while reading (body=None)."""
+
+    async with client.stream("GET", url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"}, follow_redirects=False) as response:
+        encoding = response.encoding or "utf-8"
+
+        if response.status_code != 200:
+            return _Page(response.status_code, response.headers, b"", encoding)
+
+        length = response.headers.get("content-length", "")
+
+        if length.isdigit() and int(length) > MAX_BYTES:
+            return _Page(200, response.headers, None, encoding)
+
+        body = bytearray()
+
+        async for chunk in response.aiter_bytes():
+            body.extend(chunk)
+
+            if len(body) > MAX_BYTES:
+                return _Page(200, response.headers, None, encoding)
+
+        return _Page(200, response.headers, bytes(body), encoding)
+
+
 async def _fetch_one(client: httpx.AsyncClient, url: str) -> tuple[str, str] | None:
     """(fetched_at, filtered text) for one page, or None. A cached copy under 24 h old needs no request."""
 
@@ -271,10 +307,7 @@ async def _fetch_one(client: httpx.AsyncClient, url: str) -> tuple[str, str] | N
                 logger.info("scholarship lookup refused host=%s", _host(current))
                 return None
 
-            response = await asyncio.wait_for(
-                client.get(current, headers={"User-Agent": USER_AGENT, "Accept": "text/html"}, follow_redirects=False),
-                timeout=PAGE_TIMEOUT,
-            )
+            response = await asyncio.wait_for(_get(client, current), timeout=PAGE_TIMEOUT)
 
             if response.status_code in (301, 302, 303, 307, 308):
                 target = response.headers.get("location", "")
@@ -287,10 +320,10 @@ async def _fetch_one(client: httpx.AsyncClient, url: str) -> tuple[str, str] | N
             if response.status_code != 200:
                 return None
 
-            if "html" not in response.headers.get("content-type", "").lower() or len(response.content) > MAX_BYTES:
+            if "html" not in response.headers.get("content-type", "").lower() or response.body is None:
                 return None
 
-            text = filter_text(html_to_text(response.text))
+            text = filter_text(html_to_text(response.body.decode(response.encoding, errors="replace")))
 
             if not text:
                 return None
@@ -374,15 +407,15 @@ async def gather(college_ids: list[str], *, client: httpx.AsyncClient | None = N
 
             for award in entry["awards"]:
                 if award["name"] not in missing:
-                    awards.append({"name": award["name"], "for": award["for"], "source_url": url, "fetched_at": fetched_at, "origin": "live", "wording": WORDING, "college_id": cid})
+                    awards.append({"name": award["name"], "for": award["for"], "source_url": url, "fetched_at": fetched_at, "origin": "live", "wording": WORDING, "college_id": cid, "cached": True})
                 else:
-                    awards.append({"name": award["name"], "for": award["for"], "source_url": entry["page"], "as_of": retrieved, "origin": "cache", "wording": WORDING, "college_id": cid})
+                    awards.append({"name": award["name"], "for": award["for"], "source_url": entry["page"], "as_of": retrieved, "origin": "cache", "wording": WORDING, "college_id": cid, "cached": True})
 
             for name in new:
                 awards.append({"name": name, "for": "", "source_url": url, "fetched_at": fetched_at, "origin": "live", "wording": WORDING, "college_id": cid})
         else:
             for award in entry["awards"]:
-                awards.append({"name": award["name"], "for": award["for"], "source_url": entry["page"], "as_of": retrieved, "origin": "cache", "wording": WORDING, "college_id": cid})
+                awards.append({"name": award["name"], "for": award["for"], "source_url": entry["page"], "as_of": retrieved, "origin": "cache", "wording": WORDING, "college_id": cid, "cached": True})
 
     for url in state_urls:
         if url in fetched:
@@ -398,7 +431,10 @@ async def gather(college_ids: list[str], *, client: httpx.AsyncClient | None = N
         if key in _PROPOSED:
             continue
 
-        _PROPOSED.add(key)
+        _PROPOSED[key] = True
+
+        while len(_PROPOSED) > MAX_PROPOSED:
+            _PROPOSED.popitem(last=False)
 
         try:
             await update_queue.propose(
@@ -435,7 +471,8 @@ async def for_turn(college_ids: list[str], *, client: httpx.AsyncClient | None =
     awards = result["awards"]
     lines = []
 
-    for award in awards:
+    # The trusted list holds cached names only. Names seen only on a page stay in the untrusted block.
+    for award in (item for item in awards if item.get("cached")):
         when = f"fetched {award['fetched_at']}" if award["origin"] == "live" else f"cached, retrieved {award['as_of']}"
         lines.append(f"- {award['name']}" + (f" ({award['for']})" if award["for"] else "") + f" [{award['source_url']}; {when}]")
 
@@ -444,7 +481,7 @@ async def for_turn(college_ids: list[str], *, client: httpx.AsyncClient | None =
     listing = "\n".join(lines)
     prompt = ""
 
-    if awards:
+    if listing:
         prompt = (
             "## Scholarship lookup (name only these scholarships; say a student may qualify, never that they will get one; "
             "send them to the linked official page for amounts and deadlines)\n" + listing
@@ -454,8 +491,20 @@ async def for_turn(college_ids: list[str], *, client: httpx.AsyncClient | None =
     return {"awards": awards, "prompt": prompt, "corpus": listing + "\n" + page_text, "pages": result["pages"]}
 
 
-PROMISE = re.compile(r"\byou(?:'ll| will| are going to)\s+(?:definitely\s+)?(?:get|receive|earn|win|be awarded)\b", re.IGNORECASE)
-SURE = re.compile(r"\bguarantee[sd]?\b|\byou\s+(?:do\s+)?qualify\b|\byou\s+are\s+(?:eligible|certain)\b", re.IGNORECASE)
+APOS = "['\u2019]"
+PROMISE = re.compile(rf"\byou(?:{APOS}ll|\s+will|{APOS}re\s+going\s+to|\s+are\s+going\s+to)\s+(?:definitely\s+|surely\s+)?(?:get|receive|earn|win|be\s+awarded)\b", re.IGNORECASE)
+QUALIFY = re.compile(r"\byou\s+(?:do\s+)?qualify\b", re.IGNORECASE)
+ELIGIBLE = re.compile(rf"\byou(?:\s+are|{APOS}re)\s+(?:definitely\s+)?(?:eligible|certain\s+to\s+qualify)\b", re.IGNORECASE)
+FALLBACK = "You may qualify for some scholarships. Check each college's official scholarship page."
+
+
+def cached_names() -> list[str]:
+    """Every award name in the cache (and the Bright Futures levels), for the wording check."""
+
+    data = _data()
+    names = [award["name"] for entry in data["colleges"].values() for award in entry["awards"]]
+
+    return names + [level["name"] for level in data["state"]["bright_futures"]["levels"]]
 
 
 def enforce_wording(reply: str, award_names: list[str]) -> str:
@@ -477,14 +526,17 @@ def enforce_wording(reply: str, award_names: list[str]) -> str:
                     continue
 
                 sentence = PROMISE.sub("you may qualify for", sentence)
-                sentence = re.sub(r"\byou\s+(?:do\s+)?qualify\b", "you may qualify", sentence, flags=re.IGNORECASE)
-                sentence = re.sub(r"\byou\s+are\s+eligible\b", "you may qualify", sentence, flags=re.IGNORECASE)
+                sentence = QUALIFY.sub("you may qualify", sentence)
+                sentence = ELIGIBLE.sub("you may qualify", sentence)
+                # A rewrite at the start of a sentence keeps its capital letter.
+                sentence = sentence[:1].upper() + sentence[1:]
 
             kept.append(sentence)
 
         out_lines.append(" ".join(kept))
 
-    return "\n".join(out_lines).strip()
+    # Never hand back the original promise when every sentence was dropped.
+    return "\n".join(line for line in out_lines if line.strip()).strip() or FALLBACK
 
 
 def cited_sources(reply: str, awards: list[dict]) -> list[dict]:
