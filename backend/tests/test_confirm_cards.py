@@ -98,3 +98,17 @@ def test_route_ignores_body_student_id():
     from app.api.student_routes import ChosenStep
 
     assert not hasattr(ChosenStep(message_id=1, student_id="evil"), "student_id")
+
+
+def test_route_returns_404_for_another_students_or_missing_message(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.api import student_routes
+
+    async def not_owned(student_id, message_id):
+        return None
+
+    monkeypatch.setattr(ns, "_owned_message", not_owned)
+    with pytest.raises(HTTPException) as err:
+        asyncio.run(student_routes.choose_next_step(student_routes.ChosenStep(message_id=999), student_id="a"))
+    assert err.value.status_code == 404
