@@ -23,8 +23,8 @@ export default defineConfig({
     {
       name: "desktop",
       dependencies: ["setup"],
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, storageState: "e2e/.auth/student.json" },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, storageState: "playwright/.auth/student.json" },
     },
-    { name: "phone", dependencies: ["setup"], use: { ...devices["Pixel 7"], storageState: "e2e/.auth/student.json" } },
+    { name: "phone", dependencies: ["setup"], use: { ...devices["Pixel 7"], storageState: "playwright/.auth/student.json" } },
   ],
 });
