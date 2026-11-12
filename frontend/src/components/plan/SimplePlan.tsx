@@ -310,7 +310,7 @@ export function SimplePlan({
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">{pathway.major_minor.why_minor}</p>
                 <AskButton question={`I'm not sure about ${pathway.major_minor.minor.title} as my minor. What would fit me better?`}>Change my minor</AskButton>
               </div>
-              <Link href="/discover" className="text-sm font-semibold text-primary hover:underline sm:col-span-2">
+              <Link href="/profile?tab=quiz" className="text-sm font-semibold text-primary hover:underline sm:col-span-2">
                 See all three major and minor options
               </Link>
             </section>

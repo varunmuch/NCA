@@ -12,3 +12,4 @@ metadata:
 - `phase.py check 2 --quick` takes over 2 minutes; run it in the background.
 - Student router has a prefix: route.path contains "/me/memory", not startswith. Route tests call handlers/services directly (no TestClient in repo).
 - Retrieval eval: `dev_db.py exec backend/.venv/bin/python -m scripts.run_retrieval_evals`; granite hit@5 ~0.90, hash ~0.58. careers.json has no as_of, so career overviews are not in the knowledge index.
+- Crisis-net-v2: tests/care_fakes.py (Turns, FakeEscalationStore) runs a full counselor turn on fakes; settings live in app.core.config.settings (patch the instance). Evals already support multi-turn via a case's "setup" list. Gate baseline name may be base-<sha>-pN (another agent's), not base-<sha>.

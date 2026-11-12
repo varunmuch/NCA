@@ -48,13 +48,16 @@ export function AgentActivity() {
   }
 
   return (
-    <section aria-labelledby="agent-activity-title" className="rounded-[var(--radius-card)] border border-primary/20 bg-primary-softer p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="agent-activity-title" className="flex items-center gap-2 font-semibold text-ink">
+    <details open={running || undefined} className="group rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
+      <summary className="flex cursor-pointer items-center justify-between gap-3 font-semibold text-ink">
+        <span className="flex items-center gap-2">
           <Zap aria-hidden className="size-4 text-primary" />
-          {running ? "Your counselor is working on…" : "What your counselor did for you"}
-        </h2>
-      </div>
+          Updates
+          <span className="text-sm font-normal text-ink-muted">
+            {running ? "Your counselor is working on something" : `${items.length} from your counselor`}
+          </span>
+        </span>
+      </summary>
       <ul className="mt-3 space-y-3" aria-live="polite">
         {items.slice(0, 4).map((item) => {
           const Icon = item.status === "running" ? Loader2 : item.status === "failed" ? CircleAlert : CircleCheck;
@@ -84,6 +87,6 @@ export function AgentActivity() {
           );
         })}
       </ul>
-    </section>
+    </details>
   );
 }

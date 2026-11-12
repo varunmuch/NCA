@@ -221,7 +221,7 @@ export function DocumentSuggestions({ documentId }: { documentId: number }) {
                 <Link href="/explore" className="font-semibold text-primary hover:underline">
                   Find a career
                 </Link>
-                <Link href="/discover" className="font-semibold text-primary hover:underline">
+                <Link href="/profile?tab=quiz" className="font-semibold text-primary hover:underline">
                   Take the interest quiz
                 </Link>
               </div>

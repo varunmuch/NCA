@@ -282,7 +282,7 @@ function InterestsAndMajor({ record }: { record: StudentRecord }) {
         ) : (
           <p className="mt-2 text-sm text-ink-muted">Not taken yet.</p>
         )}
-        <Link href="/discover" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+        <Link href="/profile?tab=quiz" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           {record.riasec ? "See or retake the quiz" : "Take the quiz"} <ArrowRight aria-hidden className="size-4" />
         </Link>
       </div>
@@ -296,7 +296,7 @@ function InterestsAndMajor({ record }: { record: StudentRecord }) {
         ) : (
           <p className="mt-2 text-sm text-ink-muted">Finish the quiz to get three major and minor sets.</p>
         )}
-        <Link href="/discover" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+        <Link href="/profile?tab=quiz" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           {option ? "See all options and colleges" : "Find my major"} <ArrowRight aria-hidden className="size-4" />
         </Link>
       </div>
@@ -305,7 +305,7 @@ function InterestsAndMajor({ record }: { record: StudentRecord }) {
 }
 
 /** The student's record: what every agent in the app reads first. */
-export function AcademicRecord() {
+export function AcademicRecord({ withDocuments = true }: { withDocuments?: boolean } = {}) {
   const [record, setRecord] = useState<StudentRecord | null>(null);
   const [error, setError] = useState("");
 
@@ -337,11 +337,13 @@ export function AcademicRecord() {
           <BrightFuturesCard data={record.bright_futures} />
         </>
       )}
-      <div id="documents" className="scroll-mt-24">
-        <Suspense>
-          <DocumentLibrary embedded onChange={load} />
-        </Suspense>
-      </div>
+      {withDocuments && (
+        <div id="documents" className="scroll-mt-24">
+          <Suspense>
+            <DocumentLibrary embedded onChange={load} />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }

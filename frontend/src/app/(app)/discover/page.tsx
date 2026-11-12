@@ -1,12 +1,7 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { InterestQuiz } from "@/components/discover/InterestQuiz";
-
-export const metadata: Metadata = { title: "Interest quiz" };
-
+// The quiz now lives in the Profile tabs. Keep old links and the counselor's retake link working.
 export default async function DiscoverPage({ searchParams }: { searchParams: Promise<{ retake?: string }> }) {
   const { retake } = await searchParams;
-
-  // ?retake=1 comes from the counselor: start the quiz over.
-  return <InterestQuiz retake={retake === "1"} />;
+  redirect(retake === "1" ? "/profile?tab=quiz&retake=1" : "/profile?tab=quiz");
 }

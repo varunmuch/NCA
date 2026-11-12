@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Maximize2, Plus, SendHorizontal, X } from "lucide-react";
 
@@ -16,7 +16,6 @@ import type { ChatMessage, CounselorAction } from "@/types/cie";
 import { ACTION_META, CounselorAvatar, MessageBubble } from "./MessageBubble";
 
 const STORAGE_KEY = "cie.widget.conversation";
-const GREETED_KEY = "cie.knight.greeted";
 
 /** Starters that fit the page the student is on. */
 function starters(pathname: string): string[] {
@@ -83,7 +82,10 @@ function writeStored(id: string | null) {
  * when it changes something, so the student never has to go elsewhere.
  */
 export function CounselorWidget() {
-  const pathname = usePathname();
+  const realPath = usePathname();
+  const searchParams = useSearchParams();
+  // The quiz now lives in a Profile tab; keep the counselor's quiz context by reporting it as /discover.
+  const pathname = realPath === "/profile" && searchParams.get("tab") === "quiz" ? "/discover" : realPath;
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -92,7 +94,6 @@ export function CounselorWidget() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [watching, setWatching] = useState(false);
-  const [hello, setHello] = useState<{ message: string; action_label: string; action_prompt: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -100,7 +101,6 @@ export function CounselorWidget() {
   function toggle() {
     const next = !open;
     setOpen(next);
-    setHello(null);
 
     if (!next || conversationId) {
       return;
@@ -119,37 +119,6 @@ export function CounselorWidget() {
         });
     }
   }
-
-  // The knight says hello once per visit, with something written for this student.
-  useEffect(() => {
-    // Not over the chat, and not over the quiz's buttons.
-    if (window.location.pathname.startsWith("/counselor") || window.location.pathname.startsWith("/discover")) {
-      return;
-    }
-
-    try {
-      if (window.sessionStorage.getItem(GREETED_KEY)) {
-        return;
-      }
-
-      window.sessionStorage.setItem(GREETED_KEY, "1");
-    } catch {
-      // Without storage it simply greets on each page load.
-    }
-
-    let hide: number | undefined;
-
-    api
-      .greeting()
-      .then((data) => {
-        setHello(data);
-        // Phones have less room, so the hello steps aside sooner.
-        hide = window.setTimeout(() => setHello(null), window.innerWidth < 640 ? 15_000 : 30_000);
-      })
-      .catch(() => undefined);
-
-    return () => window.clearTimeout(hide);
-  }, []);
 
   useEffect(() => {
     if (open) {
@@ -450,58 +419,13 @@ export function CounselorWidget() {
         </section>
       )}
 
-      {hello && !open && (
-        <div
-          role="status"
-          className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-50 w-[min(290px,calc(100vw-2rem))] animate-[var(--animate-fade-up)] rounded-2xl rounded-br-sm border-2 border-black/5 bg-white p-3.5 shadow-[var(--shadow-raised)] lg:bottom-28 lg:right-8"
-        >
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => setHello(null)}
-            className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
-          <p className="pr-6 text-sm leading-snug text-ink">{hello.message}</p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {hello.action_label && hello.action_prompt && (
-              <button
-                type="button"
-                onClick={() => {
-                  const prompt = hello.action_prompt;
-                  setHello(null);
-                  setOpen(true);
-                  void send(prompt);
-                }}
-                className="press rounded-full border-2 border-black/5 bg-sunny px-3 py-1 text-xs font-bold text-ink shadow-[var(--shadow-raised)]"
-              >
-                {hello.action_label}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setHello(null);
-                toggle();
-              }}
-              className="rounded-full border-2 border-black/5 bg-white px-3 py-1 text-xs font-semibold text-ink hover:bg-sunny-soft"
-            >
-              Chat with me
-            </button>
-          </div>
-        </div>
-      )}
-
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-label={open ? "Close the counselor" : "Chat with your counselor"}
         title={open ? "Close" : "Chat with your counselor"}
-        className={`press wiggle fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-16 items-center justify-center rounded-full border-[3px] border-black/5 bg-sunny shadow-[var(--shadow-raised)] lg:bottom-8 lg:right-8 ${
-          open ? "max-sm:hidden" : ""
-        }`}
+        className={`press fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-16 items-center justify-center rounded-full border-[3px] border-black/5 bg-sunny shadow-[var(--shadow-raised)] lg:bottom-8 lg:right-8 max-sm:hidden`}
       >
         {open ? (
           <X aria-hidden className="size-6 text-ink" />

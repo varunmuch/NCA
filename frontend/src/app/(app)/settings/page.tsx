@@ -22,7 +22,7 @@ const DATA_LINKS = [
     body: "Confirm, correct, or remove saved information.",
   },
   {
-    href: "/documents",
+    href: "/profile?tab=documents",
     icon: FileText,
     title: "Documents",
     body: "View, download, or delete resumes and transcripts.",

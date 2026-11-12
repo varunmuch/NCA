@@ -160,7 +160,7 @@ export function ExploreCareers() {
         title="What could you do?"
         description="Browse real careers by interest, school subject, or field. Save the ones that spark your curiosity. You don't need to have it all figured out."
         actions={
-          <ButtonLink href="/discover" variant="soft" icon={<Lightbulb aria-hidden className="size-4" />}>
+          <ButtonLink href="/profile?tab=quiz" variant="soft" icon={<Lightbulb aria-hidden className="size-4" />}>
             No idea yet? Take the interest quiz
           </ButtonLink>
         }

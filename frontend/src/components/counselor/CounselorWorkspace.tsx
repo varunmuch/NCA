@@ -201,6 +201,17 @@ export function CounselorWorkspace({
   const { follow, jumpToLatest, showJump } = useStickToBottom(scrollRef);
 
   const [conversationId, setConversationId] = useState<string | null>(initialId);
+
+  // The docked panel opens the same thread (it reads this key).
+  useEffect(() => {
+    if (conversationId) {
+      try {
+        window.localStorage.setItem("cie.widget.conversation", conversationId);
+      } catch {
+        // Storage can be unavailable; the docked panel just starts fresh.
+      }
+    }
+  }, [conversationId]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);

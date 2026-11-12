@@ -1,12 +1,10 @@
 import {
   Compass,
   GraduationCap,
-  Lightbulb,
   House,
   LifeBuoy,
   Map,
   Settings,
-  MessageCircle,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -18,18 +16,16 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
-// The flow: build your profile (grades, resume, quiz), talk it through,
-// explore, then one plan.
+// Four destinations. Settings, Help and the staff dashboard live in the
+// account menu; the counselor is the docked chat (and /counselor).
 export const primaryNav: NavItem[] = [
   { href: "/", label: "Home", icon: House },
-  { href: "/profile", label: "My Profile", shortLabel: "Profile", icon: UserRound },
-  { href: "/counselor", label: "AI Counselor", shortLabel: "Counselor", icon: MessageCircle },
-  { href: "/explore", label: "Explore Careers", shortLabel: "Explore", icon: Compass },
-  { href: "/plan", label: "My Path", shortLabel: "Path", icon: Map },
+  { href: "/explore", label: "Explore", icon: Compass },
+  { href: "/plan", label: "My Path", icon: Map },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
 export const secondaryNav: NavItem[] = [
-  { href: "/discover", label: "Interest Quiz", icon: Lightbulb },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/help", label: "Help", icon: LifeBuoy },
 ];
@@ -41,11 +37,6 @@ export function moreNav(isStaff: boolean): NavItem[] {
   return isStaff ? [staffNav, ...secondaryNav] : secondaryNav;
 }
 
-// Five destinations fit a phone's bottom bar; the rest live in the menu.
-const MOBILE_TABS = ["/", "/profile", "/counselor", "/explore", "/plan"];
-
-export const mobileTabs = primaryNav.filter((item) => MOBILE_TABS.includes(item.href));
-
 export function isActive(pathname: string, href: string) {
   if (href === "/") {
     return pathname === "/";
@@ -53,5 +44,3 @@ export function isActive(pathname: string, href: string) {
 
   return pathname === href || pathname.startsWith(`${href}/`);
 }
-
-export const mobileMenuPrimary = primaryNav.filter((item) => !MOBILE_TABS.includes(item.href));

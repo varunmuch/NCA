@@ -27,10 +27,13 @@ test("making a career the goal", async ({ page }, info) => {
   await expect(page.getByText("Your goal").first()).toBeVisible();
 });
 
-test("Home leads with one next step, the profile and My Path", async ({ page }) => {
+// Phase 1 simplified Home: one next step and the five-stage journey; the old duplicate
+// profile and My Path cards were removed on purpose.
+test("Home leads with one next step and the journey stepper", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Good (morning|afternoon|evening)/);
-  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "My Path" })).toBeVisible();
+  await expect(page.getByText("Your next step")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your journey" })).toBeVisible();
+  await expect(page.getByText(/of 5 done/)).toBeVisible();
 });

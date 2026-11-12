@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Save } from "lucide-react";
 
 import { useStudent } from "@/components/layout/StudentContext";
@@ -56,7 +56,7 @@ export function ProfileEditor() {
   const { me, setMe } = useStudent();
   const toast = useToast();
   const [form, setForm] = useState<Editable>(() => pick(me.profile));
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
 
   const dirty = JSON.stringify(form) !== JSON.stringify(pick(me.profile));
 
@@ -64,19 +64,17 @@ export function ProfileEditor() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function save() {
-    setSaving(true);
-
-    try {
-      const updated = await api.updateProfile(form);
-      setMe(updated);
-      setForm(pick(updated.profile));
-      toast("Profile saved. Your counselor will use it right away.");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Couldn't save your profile.", "error");
-    } finally {
-      setSaving(false);
-    }
+  function save() {
+    startSaving(async () => {
+      try {
+        const updated = await api.updateProfile(form);
+        setMe(updated);
+        setForm(pick(updated.profile));
+        toast("Profile saved. Your counselor will use it right away.");
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Couldn't save your profile.", "error");
+      }
+    });
   }
 
   const gradeIsCustom = form.grade_level !== "" && !GRADES.includes(form.grade_level);
@@ -85,7 +83,7 @@ export function ProfileEditor() {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        save();
       }}
       className="space-y-6"
     >

@@ -24,7 +24,7 @@ function SourceLabel({ fact }: { fact: StudentFact }) {
 
   if (fact.source_type === "document") {
     return (
-      <Link href={`/documents?doc=${fact.source_id}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline">
+      <Link href={`/profile?tab=documents&doc=${fact.source_id}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline">
         <FileText aria-hidden className="size-3" /> From your document
       </Link>
     );

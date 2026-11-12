@@ -79,7 +79,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <p className="mt-2 text-base leading-relaxed text-white/80">{description}</p>
+          <p className="mt-2 text-base leading-relaxed text-white/95">{description}</p>
         )}
       </div>
       {actions && <div className="relative flex flex-wrap gap-2">{actions}</div>}

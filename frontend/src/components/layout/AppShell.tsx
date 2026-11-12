@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronUp, LogOut, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { CounselorWidget } from "@/components/counselor/CounselorWidget";
 import { Dialog } from "@/components/ui/Dialog";
 import { ToastProvider } from "@/components/ui/Toast";
-import { isActive, mobileMenuPrimary, mobileTabs, moreNav, primaryNav, type NavItem } from "@/lib/navigation";
+import { isActive, moreNav, primaryNav, type NavItem } from "@/lib/navigation";
 import type { MeResponse } from "@/types/cie";
 
 import { StudentProvider, initialsFor, useStudent } from "./StudentContext";
@@ -52,7 +52,7 @@ function writeCollapsed(value: boolean) {
 
 export function BrandMark({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 rounded-xl" aria-label="NeoCity Career Explorer home">
+    <Link href="/" className="flex items-center gap-2.5 rounded-xl">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/neocity-knight-mark.png"
@@ -113,15 +113,12 @@ function SignOut({ compact = false, dark = false }: { compact?: boolean; dark?: 
   );
 }
 
-// Each destination gets its own color so the menu is easy to scan.
-// Each destination has its own color tile: soft when idle, solid when open.
+// One accent for every destination: soft when idle, solid when open.
 const NAV_TILES: Record<string, { soft: string; solid: string; icon: string }> = {
   "/": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
-  "/profile": { soft: "bg-pink-soft", solid: "bg-pink", icon: "text-pink" },
-  "/counselor": { soft: "bg-teal-soft", solid: "bg-teal", icon: "text-teal" },
-  "/explore": { soft: "bg-violet-soft", solid: "bg-violet", icon: "text-violet" },
-  "/plan": { soft: "bg-sunny-soft", solid: "bg-sunny", icon: "text-sun-ink" },
-  "/discover": { soft: "bg-sky-soft", solid: "bg-sky", icon: "text-sky" },
+  "/explore": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
+  "/plan": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
+  "/profile": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
 };
 
 const PLAIN_TILE = { soft: "bg-surface-2", solid: "bg-ink", icon: "text-ink-muted" };
@@ -168,6 +165,74 @@ function NavLink({
   );
 }
 
+function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const { me, email } = useStudent();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const onDown = (event: MouseEvent) => {
+      if (!box.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={collapsed ? "Account menu" : undefined}
+        onClick={() => setOpen((value) => !value)}
+        className={`flex items-center gap-3 rounded-xl text-left transition-colors hover:bg-surface-2 ${collapsed ? "size-11 justify-center" : "w-full px-3 py-2"}`}
+      >
+        <Avatar />
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{me.display_name || "Student"}</span>
+              <span className="block truncate text-xs text-ink-muted">{email}</span>
+            </span>
+            <ChevronUp aria-hidden className={`size-4 text-ink-muted transition-transform ${open ? "" : "rotate-180"}`} />
+          </>
+        )}
+      </button>
+      {open && (
+        <div className="absolute bottom-full left-0 z-50 mb-2 w-60 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-raised)]">
+          <nav aria-label="Account" className="flex flex-col gap-1">
+            {moreNav(Boolean(me.is_staff)).map((item) => (
+              <NavLink key={item.href} item={item} pathname={pathname} compact={false} onNavigate={() => setOpen(false)} />
+            ))}
+          </nav>
+          <div className="mt-1 border-t border-line pt-1">
+            <SignOut />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Sidebar({
   collapsed,
   onToggle,
@@ -177,8 +242,6 @@ function Sidebar({
   onToggle: () => void;
   pathname: string;
 }) {
-  const { me, email } = useStudent();
-
   return (
     <aside
       className={`no-print fixed inset-y-0 left-0 z-40 hidden flex-col overflow-y-auto bg-white transition-[width] duration-200 lg:flex ${
@@ -195,44 +258,8 @@ function Sidebar({
         ))}
       </nav>
 
-      <div className={`mt-5 border-t-2 border-dashed border-line-strong pt-4 ${collapsed ? "w-full" : ""}`}>
-        {!collapsed && (
-          <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">More</p>
-        )}
-        <nav aria-label="More" className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
-          {moreNav(Boolean(me.is_staff)).map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} compact={collapsed} />
-          ))}
-        </nav>
-      </div>
-
-      {!collapsed && (
-        <div className="sticker mt-5 hidden rounded-2xl bg-white p-4 text-ink [@media(min-height:880px)]:block">
-          <span aria-hidden className="mb-2 flex size-9 -rotate-6 items-center justify-center rounded-xl border-2 border-black/5 bg-sunny">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/neocity-knight-mark.png" alt="" className="size-7 object-contain" />
-          </span>
-          <p className="text-sm font-semibold">Your counselor can do it for you</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-muted">Ask it to change your plan, swap a college, add a step or update your profile.</p>
-          <Link href="/counselor" className="press mt-3 inline-flex rounded-full border-2 border-black/5 bg-sunny px-3 py-1.5 text-xs font-bold text-ink shadow-[var(--shadow-raised)]">
-            Open the counselor
-          </Link>
-        </div>
-      )}
-
       <div className={`mt-auto flex flex-col gap-1 border-t-2 border-dashed border-line-strong py-3 ${collapsed ? "items-center" : ""}`}>
-        {!collapsed && (
-          <div className="flex items-center gap-3 rounded-xl px-3 py-2">
-            <Avatar />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-ink">{me.display_name || "Student"}</p>
-              <p className="truncate text-xs text-ink-muted">{email}</p>
-            </div>
-            {/* Always beside the name, so it never ends up below the fold. */}
-            <SignOut compact />
-          </div>
-        )}
-        {collapsed && <SignOut compact />}
+        <AccountMenu collapsed={collapsed} />
         <button
           type="button"
           onClick={onToggle}
@@ -263,7 +290,7 @@ function MobileTopBar({ onMenu }: { onMenu: () => void }) {
       <button
         type="button"
         onClick={onMenu}
-        aria-label="Open menu"
+        aria-label="Open account menu"
         className="flex items-center gap-1.5 rounded-full border-2 border-black/5 bg-white py-1 pl-1 pr-2.5 shadow-[var(--shadow-raised)]"
       >
         <Avatar size="sm" />
@@ -273,6 +300,9 @@ function MobileTopBar({ onMenu }: { onMenu: () => void }) {
   );
 }
 
+// On phones the chat is a tab; it opens the same thread as the docked panel.
+const CHAT_TAB: NavItem = { href: "/counselor", label: "Chat", icon: MessageCircle };
+
 function MobileTabBar({ pathname }: { pathname: string }) {
   return (
     <nav
@@ -280,7 +310,7 @@ function MobileTabBar({ pathname }: { pathname: string }) {
       className="no-print fixed inset-x-0 bottom-0 z-40 border-t-2 border-black/5 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="mx-auto grid max-w-lg grid-cols-5">
-        {mobileTabs.map((item) => {
+        {[...primaryNav, CHAT_TAB].map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
 
@@ -295,12 +325,12 @@ function MobileTabBar({ pathname }: { pathname: string }) {
             >
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                  active ? "border-2 border-black/5 bg-sunny text-ink shadow-[var(--shadow-raised)]" : ""
+                  active ? "bg-primary-soft text-primary" : ""
                 }`}
               >
                 <Icon aria-hidden className="size-[19px]" />
               </span>
-              {item.shortLabel ?? item.label}
+              {item.label}
             </Link>
           );
         })}
@@ -321,7 +351,7 @@ function MobileMenu({
   const { me, email } = useStudent();
 
   return (
-    <Dialog open={open} onClose={onClose} title="Menu" side="left">
+    <Dialog open={open} onClose={onClose} title="Account" side="left">
       <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
         <Avatar />
         <div className="min-w-0">
@@ -329,8 +359,8 @@ function MobileMenu({
           <p className="truncate text-sm text-ink-muted">{email}</p>
         </div>
       </div>
-      <nav aria-label="Menu" className="mt-4 flex flex-col gap-1">
-        {[...mobileMenuPrimary, ...moreNav(Boolean(me.is_staff))].map((item) => (
+      <nav aria-label="Account" className="mt-4 flex flex-col gap-1">
+        {moreNav(Boolean(me.is_staff)).map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} compact={false} onNavigate={onClose} />
         ))}
       </nav>

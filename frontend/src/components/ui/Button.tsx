@@ -106,7 +106,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors ${
-        onDark ? "text-white/80 hover:bg-white/15 hover:text-white" : "text-ink-muted hover:bg-surface-2 hover:text-ink"
+        onDark ? "text-white/95 hover:bg-white/15 hover:text-white" : "text-ink-muted hover:bg-surface-2 hover:text-ink"
       } focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] disabled:opacity-50 ${className}`}
       {...props}
     >

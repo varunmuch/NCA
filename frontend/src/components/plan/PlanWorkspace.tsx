@@ -284,10 +284,10 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={saved ? "accent" : "sun"}>{saved ? "Saved" : "Draft"}</Badge>
           <Badge>Version {plan.version}</Badge>
-          <span className="text-sm text-white/70">Created {formatDate(plan.created_at)}</span>
+          <span className="text-sm text-white/95">Created {formatDate(plan.created_at)}</span>
         </div>
         <h1 className="font-display mt-3 text-[2rem] font-semibold leading-tight text-white sm:text-[2.5rem]">{plan.title}</h1>
-        <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-white/85">{content.career_direction}</p>
+        <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-white/95">{content.career_direction}</p>
 
         <div className="mt-6 flex flex-wrap gap-2">
           {!saved && (
