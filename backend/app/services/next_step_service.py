@@ -433,8 +433,14 @@ async def candidates_for(student_id: str, *, profile=None, record=None, plan=Non
 
     saved = await _saved_career_steps(student_id)
 
+    try:
+        chosen = await chosen_step(student_id)
+    except Exception:
+        chosen = None  # a hiccup here never takes the Next Step away
+
     return (
-        setup_candidates(profile, record, plan, pending)
+        ([chosen] if chosen else [])
+        + setup_candidates(profile, record, plan, pending)
         + task_candidates(tasks, plan, today)
         + saved
         + deadline_candidates(load_deadlines(), grade, today)
@@ -489,3 +495,103 @@ async def act(student_id: str, step_id: str, kind: str) -> dict:
     await _add_event(student_id, step_id, kind)
 
     return await next_steps(student_id)
+
+
+# ---------------------------------------------------------------- chosen in chat
+
+CHOSEN_PREFIX = "chat:"
+CHOSEN_IMPORTANCE = 2.0  # a step the student chose themselves outranks every computed one
+
+
+async def _owned_message(student_id: str, message_id: int):
+    """The message only if it is this student's own assistant reply."""
+
+    from app.db.models import Message
+
+    async with AsyncSessionLocal() as db:
+        message = await db.get(Message, message_id)
+
+    if message is None or message.student_id != student_id or message.role != "assistant":
+        return None
+
+    return message
+
+
+async def _chosen_messages(student_id: str, db=None) -> list:
+    from sqlalchemy import select
+
+    from app.db.models import Message
+
+    query = select(Message).where(Message.student_id == student_id, Message.metadata_json.has_key("chosen")).order_by(Message.id.desc())
+
+    if db is not None:
+        return list((await db.execute(query)).scalars().all())
+
+    async with AsyncSessionLocal() as session:
+        return list((await session.execute(query)).scalars().all())
+
+
+async def _set_chosen(student_id: str, message_id: int | None) -> None:
+    """Exactly one chosen message per student (or none)."""
+
+    from app.db.models import Message
+
+    async with AsyncSessionLocal() as db:
+        for message in await _chosen_messages(student_id, db):
+            metadata = dict(message.metadata_json or {})
+            metadata.pop("chosen", None)
+            message.metadata_json = metadata
+
+        if message_id is not None:
+            target = await db.get(Message, message_id)
+
+            if target is not None and target.student_id == student_id:
+                target.metadata_json = {**(target.metadata_json or {}), "chosen": True}
+
+        await db.commit()
+
+
+def chosen_candidate(message) -> dict | None:
+    """The step a confirm card carried, as an engine candidate with the id chat:<message_id>."""
+
+    card = (message.metadata_json or {}).get("confirm_card") or {}
+    step = card.get("step") or {}
+
+    if card.get("kind") != "next_step" or not step.get("title"):
+        return None
+
+    return _step(
+        f"{CHOSEN_PREFIX}{message.id}", "chosen", str(step["title"]), str(step.get("why") or "You picked this in chat."),
+        [str(line) for line in (step.get("how") or [])] or ["Take the first small step", "Come back and check it off"],
+        int(step.get("minutes") or 10), str(step.get("done_when") or "You've done it."), str(step.get("href") or "/explore"),
+        str(step.get("cta") or "Let's go"), importance=CHOSEN_IMPORTANCE,
+    )
+
+
+async def chosen_step(student_id: str) -> dict | None:
+    for message in await _chosen_messages(student_id):
+        candidate = chosen_candidate(message)
+
+        if candidate:
+            return candidate
+
+    return None
+
+
+async def choose(student_id: str, message_id: int) -> dict:
+    """Make the step on one of this student's replies their Home Next Step. Anyone else's message raises LookupError."""
+
+    message = await _owned_message(student_id, message_id)
+
+    if message is None or chosen_candidate(message) is None:
+        raise LookupError(message_id)
+
+    await _set_chosen(student_id, message_id)
+
+    return await next_steps(student_id, record_shown=False)
+
+
+async def unchoose(student_id: str) -> dict:
+    await _set_chosen(student_id, None)
+
+    return await next_steps(student_id, record_shown=False)

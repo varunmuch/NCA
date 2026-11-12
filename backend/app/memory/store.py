@@ -328,6 +328,16 @@ def _source_detail(row) -> dict:
     return {"source_type": "fact", "fact_id": fact_id}
 
 
+async def drop_reply(db: AsyncSession, student_id: str, conversation_id: str, message_id: int) -> int:
+    """A reply the student replaced (Regenerate): its memory and recall log go, so it can't be recalled later.
+    Unlike forget(), no tombstone: the question is still there and its new answer is indexed normally."""
+    await db.execute(text("DELETE FROM memory_retrievals WHERE student_id = :s AND message_id = :m"), {"s": student_id, "m": message_id})
+    rows = (await db.execute(text("""
+        DELETE FROM memory_chunks WHERE student_id = :s AND source_type = 'turn' AND conversation_id = :c AND last_message_id = :m
+        RETURNING id"""), {"s": student_id, "c": conversation_id, "m": message_id})).all()
+    return len(rows)
+
+
 async def forget(db: AsyncSession, student_id: str, chunk_id: int) -> bool:
     """Delete one chunk for good and remember its source, so backfill and live indexing never bring it back.
     The raw message stays in the chat history; only the memory of it goes."""

@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
+from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -43,6 +43,7 @@ from app.services.conversation_service import (
     get_owned_conversation,
     message_as_model_text,
     message_to_dict,
+    remove_message,
     set_title_if_default,
 )
 from app.services.interview_service import generate_interview_prep
@@ -892,6 +893,31 @@ async def _asked_before(conversation_id: str | None) -> set[str]:
     return {key for metadata in rows for key in ((metadata or {}).get("info_request") or {}).get("keys", [])}
 
 
+# The only steps a progress event can name. The app maps each to fixed copy; an event carries no student data.
+PROGRESS_STEPS = ("profile", "memory", "scholarships", "career_page", "writing")
+
+_stop_tasks: set[asyncio.Task] = set()
+
+
+def _progress(step: str) -> dict:
+    return {"event": "progress", "step": step}
+
+
+async def _save_stopped_care_help(student_id: str, state: dict) -> None:
+    """The student pressed Stop on a care turn: the help is still saved (code-built, no model), so it is there when they come back."""
+
+    if not state.get("care") or state.get("answered") or not state.get("conversation_id"):
+        return
+
+    help_text = safety.busy_help() + (("\n\n" + safety.CHECK_IN_SENTENCE) if state.get("check_in") else "")
+
+    try:
+        await add_message(student_id, state["conversation_id"], "assistant", help_text, {"care_help": True})
+        state["answered"] = True
+    except Exception as exc:
+        logger.warning("Care help wasn't saved after Stop: %s", type(exc).__name__)
+
+
 async def run_turn_stream(
     student_id: str,
     *,
@@ -902,8 +928,50 @@ async def run_turn_stream(
     page: str | None = None,
 ) -> AsyncIterator[dict]:
     """
+    The turn below, plus Stop: when the client goes away the model stream is closed (no more tokens are read),
+    no partial reply is saved (the student message stays unanswered, so retry works), and a care turn still
+    gets its help message saved.
+    """
+
+    state: dict = {}
+    inner = _turn_events(student_id, conversation_id=conversation_id, text=text, action=action, retry=retry, page=page, state=state)
+
+    try:
+        async for event in inner:
+            yield event
+    except (GeneratorExit, asyncio.CancelledError):
+        try:
+            await inner.aclose()
+        except BaseException:  # noqa: BLE001 - closing must not hide the stop
+            pass
+
+        # Saved by its own task: a cancelled request can't cancel the save halfway.
+        task = asyncio.ensure_future(_save_stopped_care_help(student_id, state))
+        _stop_tasks.add(task)
+        task.add_done_callback(_stop_tasks.discard)
+
+        try:
+            await asyncio.shield(task)
+        except BaseException:  # noqa: BLE001
+            pass
+
+        raise
+
+
+async def _turn_events(
+    student_id: str,
+    *,
+    conversation_id: str | None,
+    text: str,
+    action: str | None = None,
+    retry: bool = False,
+    page: str | None = None,
+    state: dict,
+) -> AsyncIterator[dict]:
+    """
     One counselor turn as events:
       start  {conversation_id, user_message}
+      progress {step}                just before a step that really runs (PROGRESS_STEPS); none on care turns
       delta  {text}                  reply text as it is generated
       done   {conversation_id, conversation_title, user_message, assistant_message}
       error  {conversation_id, user_message, assistant_message, error}
@@ -936,7 +1004,17 @@ async def run_turn_stream(
             student_id, conversation.id, "user", text, user_metadata
         )
 
+    # A student in crisis or distress gets care, not tasks: decided before any
+    # side effect so no page opens and no step is added on this turn.
+    # It also reads the student's last few messages together, so distress spread over a
+    # conversation gets care even when the newest message is mild.
+    # Decided before the first event, so a Stop at any point still knows whether this is a care turn.
+    recent = await _recent_student_texts(conversation.id, text)
+    care = safety.needs_care(text) or safety.needs_care_recent(recent)
+
     timer.lap("setup")
+    state["conversation_id"] = conversation.id
+    state["care"] = care
     yield {
         "event": "start",
         "conversation_id": conversation.id,
@@ -953,14 +1031,9 @@ async def run_turn_stream(
     direct_answer = False
     deadline_text = ""
 
-    # A student in crisis or distress gets care, not tasks: decided before any
-    # side effect so no page opens and no step is added on this turn.
-    # It also reads the student's last few messages together, so distress spread over a
-    # conversation gets care even when the newest message is mild.
-    recent = await _recent_student_texts(conversation.id, text)
-    care = safety.needs_care(text) or safety.needs_care_recent(recent)
     stuck = False
     check_in = False
+    footer_step: dict | None = None
 
     if care and not retry:
         # Counted before the model runs, so a busy model never hides a care turn. Never logs text.
@@ -971,7 +1044,11 @@ async def run_turn_stream(
         except Exception as exc:
             logger.warning("Escalation bookkeeping failed: %s", type(exc).__name__)
 
+        state["check_in"] = check_in
+
     if not retry and action not in MODULE_ACTIONS and not care:
+        yield _progress("profile")
+
         try:
             record = await student_record.build_record(student_id, await get_profile_dict(student_id))
             updates, requests = await record_updates.extract(text, record)
@@ -1007,11 +1084,16 @@ async def run_turn_stream(
 
         timer.lap("record_update")
 
+    if not care:
+        yield _progress("memory")
+
     context = await build_context(student_id, conversation, text, memory=True)
     timer.lap("context")
 
     # Scholarship questions read the official pages live (never on a care turn; takes college ids only).
     if not care and not retry_module(action) and scholarship_lookup.is_scholarship_question(text):
+        yield _progress("scholarships")
+
         try:
             found = await scholarship_lookup.for_turn(_scholarship_colleges(context, text))
             context["scholarship_prompt"] = found["prompt"]
@@ -1055,6 +1137,7 @@ async def run_turn_stream(
     goals = career_expansion.goal_phrases(text) if action not in MODULE_ACTIONS and not care else []
 
     if goals:
+        yield _progress("career_page")
         page_task = asyncio.create_task(career_expansion.ensure_career(goals[0]))
 
         try:
@@ -1070,6 +1153,9 @@ async def run_turn_stream(
         timer.lap("career_page")
 
     try:
+        if not care:
+            yield _progress("writing")
+
         if action in MODULE_ACTIONS and not care:  # a care turn always takes the chat path, which adds 988
             output = await _module_reply(action, text, context)
             timer.lap("model")
@@ -1081,22 +1167,31 @@ async def run_turn_stream(
                 timer.lap("first_token")
                 yield {"event": "delta", "text": opening}
 
-            async for piece in chat_stream(
+            model_stream = chat_stream(
                 counselor_messages(context, context["name"]),
                 max_tokens=REPLY_MAX_TOKENS,
                 temperature=0.5,
                 name="counselor_reply",
                 outcome=generation,
                 prefix=opening,
-            ):
-                if not parts:
-                    timer.lap("first_token")
+            )
 
-                parts.append(piece)
+            try:
+                async for piece in model_stream:
+                    if not parts:
+                        timer.lap("first_token")
 
-                # A care reply is held back until method details are stripped, then sent whole.
-                if not care:
-                    yield {"event": "delta", "text": piece}
+                    parts.append(piece)
+
+                    # A care reply is held back until method details are stripped, then sent whole.
+                    if not care:
+                        yield {"event": "delta", "text": piece}
+            finally:
+                # Stop (or any early exit) closes the model stream, so no more tokens are read.
+                aclose = getattr(model_stream, "aclose", None)
+
+                if aclose is not None:
+                    await aclose()
 
             reply = "".join(parts).strip()
 
@@ -1194,6 +1289,7 @@ async def run_turn_stream(
                 tailed = next_step_service.with_next_step_tail(
                     output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text), user_text=text
                 )
+                footer_step = step
 
                 if tailed != output["reply"]:
                     if tailed.startswith(output["reply"]):
@@ -1236,6 +1332,7 @@ async def run_turn_stream(
                 logger.warning("Care help wasn't saved: %s", type(save_exc).__name__)
                 saved = {"id": None, "role": "assistant", "content": help_text, "metadata": {"care_help": True}, "created_at": None}
 
+            state["answered"] = True  # the help is saved (or tried): a Stop right after must not add a second one
             yield {
                 "event": "error",
                 "conversation_id": conversation.id,
@@ -1343,6 +1440,15 @@ async def run_turn_stream(
 
     _cap_extras(metadata)
 
+    # One tap to make a stated goal or a chosen step official; nothing changes until they tap. Never on a care turn.
+    if not care and action not in MODULE_ACTIONS and not any(item["kind"] == "set_goal" for item in agent_actions):
+        card = confirm_cards.build(
+            text, output["reply"], (context.get("profile") or {}).get("career_aspiration", ""), footer_step, allow=recent_student_text(context, text)
+        )
+
+        if card:
+            metadata["confirm_card"] = card
+
     assistant_message = await add_message(
         student_id,
         conversation.id,
@@ -1350,6 +1456,7 @@ async def run_turn_stream(
         output["reply"],
         metadata,
     )
+    state["answered"] = True
 
     if conversation.title == DEFAULT_TITLE:
         await set_title_if_default(
@@ -1485,6 +1592,24 @@ async def run_turn(
             return {key: value for key, value in event.items() if key != "event"}
 
     raise LLMError("The counselor turn ended without a reply.")
+
+
+async def drop_last_reply(student_id: str, conversation_id: str) -> None:
+    """
+    Regenerate step 1: remove the newest assistant reply (and its memory) so run_turn_stream(retry=True)
+    answers the student message above it again, through the same path, checks and care decision as any turn.
+    404 for another student's conversation; ValueError when the newest message is not a reply.
+    """
+
+    await get_owned_conversation(student_id, conversation_id)
+    recent = await get_messages(conversation_id, limit=1)
+
+    if not recent or recent[-1].role != "assistant":
+        raise ValueError("There is no reply to redo.")
+
+    reply = recent[-1]
+    await memory_service.drop_reply(student_id, conversation_id, reply.id)
+    await remove_message(student_id, conversation_id, reply.id)
 
 
 async def _last_message(conversation_id: str) -> Message | None:

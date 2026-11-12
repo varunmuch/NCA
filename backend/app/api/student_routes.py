@@ -53,7 +53,7 @@ from app.services import progress_service as progress
 from app.services import roadmap_service as roadmaps
 from app.services import document_review, pathways, staff_service, text_clean
 from app.services.context_service import build_context, context_block
-from app.services.counselor_service import run_turn, run_turn_stream, summarize_if_needed
+from app.services.counselor_service import drop_last_reply, run_turn, run_turn_stream, summarize_if_needed
 from app.services import glossary_service, next_step_service
 from app.services.home_service import home_summary
 from app.services.plan_pdf import render_plan_pdf
@@ -638,6 +638,54 @@ async def retry_counselor_message(
 
     background.add_task(summarize_if_needed, conversation_id)
     return result
+
+
+@router.post("/me/conversations/{conversation_id}/regenerate", dependencies=[limited("chat")])
+async def regenerate_counselor_message(conversation_id: str, student_id: str = Student):
+    """
+    Answer the latest student message again (server-sent events, same events as the stream route).
+    The replaced reply is removed first, so it is in no history or memory; the turn itself is the retry path.
+    """
+
+    try:
+        await drop_last_reply(student_id, conversation_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="The last message isn't a reply, so there is nothing to redo.") from exc
+
+    async def events():
+        async for event in run_turn_stream(student_id, conversation_id=conversation_id, text="", retry=True):
+            yield _sse(event)
+
+    async def summarize_after():
+        await summarize_if_needed(conversation_id)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        background=BackgroundTask(summarize_after),
+    )
+
+
+class ChosenStep(BaseModel):
+    message_id: int
+
+    model_config = {"extra": "ignore"}  # a student_id in the body is ignored: the session decides
+
+
+@router.post("/me/next-step/chosen")
+async def choose_next_step(payload: ChosenStep, student_id: str = Student):
+    """Make the step a confirm card carried the Home Next Step. The step is read from that message, which must be the student's own."""
+
+    try:
+        return await next_step_service.choose(student_id, payload.message_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="I can't find that step.") from None
+
+
+@router.delete("/me/next-step/chosen")
+async def unchoose_next_step(student_id: str = Student):
+    return await next_step_service.unchoose(student_id)
 
 
 @router.get("/me/earlier-answers")

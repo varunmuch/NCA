@@ -113,7 +113,7 @@ def test_stream_events_arrive_in_order_and_reply_is_saved(fake_turn, monkeypatch
 
     events = collect(text="I like helping people")
 
-    assert [event["event"] for event in events] == ["start", "delta", "delta", "done"]
+    assert [event["event"] for event in events if event["event"] != "progress"] == ["start", "delta", "delta", "done"]
     assert "".join(event["text"] for event in events if event["event"] == "delta") == reply
 
     saved = fake_turn[-1]
@@ -155,7 +155,7 @@ def test_model_failure_becomes_an_error_event(fake_turn, monkeypatch):
 
     events = collect(text="hi")
 
-    assert [event["event"] for event in events] == ["start", "error"]
+    assert [event["event"] for event in events if event["event"] != "progress"] == ["start", "error"]
     assert events[-1]["assistant_message"]["metadata"] == {"error": True}
     # The student's message is saved; no assistant message is.
     assert [message["role"] for message in fake_turn] == ["user"]

@@ -69,6 +69,8 @@ export type ModuleType =
   | "career_roadmap";
 
 export type MessageMetadata = {
+  confirm_card?: ConfirmCard;
+  chosen?: boolean;
   follow_up_question?: string;
   quick_replies?: string[];
   stuck?: boolean;
@@ -164,8 +166,18 @@ export type CounselorTurnResponse = {
 };
 
 // Server-sent events from POST /me/counselor/messages/stream.
+export type ProgressStep = "profile" | "memory" | "scholarships" | "career_page" | "writing";
+
+export type ConfirmCard = {
+  kind: "goal" | "next_step";
+  slug?: string;
+  title: string;
+  previous?: string;
+};
+
 export type CounselorStreamEvent =
   | { event: "start"; conversation_id: string; user_message: ChatMessage }
+  | { event: "progress"; step: ProgressStep }
   | { event: "delta"; text: string }
   | ({ event: "done" } & CounselorTurnResponse)
   | ({ event: "error" } & CounselorTurnResponse & { error: string });
