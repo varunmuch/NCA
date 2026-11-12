@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, major_agent, next_step_service, record_updates, safety, school_courses, service_hours, student_record, text_clean, unstuck
+from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -434,6 +434,7 @@ def counselor_messages(context: dict, student_name: str) -> list[dict]:
         + "\n\n## Sources (career facts you may state; nothing else is verified)\n"
         + (context.get("sources_text") or "(none)")
         + _career_page_note(context.get("career_page"))
+        + (("\n\n" + context["scholarship_prompt"]) if context.get("scholarship_prompt") else "")
     )
 
     return [{"role": "system", "content": system}, *context["turns"]]
@@ -945,6 +946,18 @@ async def run_turn_stream(
     context = await build_context(student_id, conversation, text, memory=True)
     timer.lap("context")
 
+    # Scholarship questions read the official pages live (never on a care turn; takes college ids only).
+    if not care and not retry_module(action) and scholarship_lookup.is_scholarship_question(text):
+        try:
+            found = await scholarship_lookup.for_turn(_scholarship_colleges(context, text))
+            context["scholarship_prompt"] = found["prompt"]
+            context["scholarship_corpus"] = found["corpus"]
+            context["scholarship_awards"] = found["awards"]
+        except Exception as exc:
+            logger.warning("Scholarship lookup failed: %s", type(exc).__name__)
+
+        timer.lap("scholarship_lookup")
+
     # The floating counselor knows the page it was opened on.
     if page:
         context["record_text"] += "\n- The student is chatting from this page of the app: " + page_description(page)
@@ -1063,6 +1076,11 @@ async def run_turn_stream(
                     or bool(careers_in_reply(text))
                 ),
             )
+
+            if context.get("scholarship_awards"):
+                names = [award["name"] for award in context["scholarship_awards"]]
+                output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names) or output["reply"]
+                output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], context["scholarship_awards"])]
 
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
@@ -1308,6 +1326,28 @@ def _attach_career_page(output: dict, page: dict | None) -> None:
         "in_candidates": False,
     }
     output["career_suggestions"] = [first, *cards][:MAX_CAREER_SUGGESTIONS]
+
+
+def retry_module(action: str | None) -> bool:
+    return action in MODULE_ACTIONS
+
+
+def _scholarship_colleges(context: dict, text: str) -> list[str]:
+    """College ids for the lookup: the ones named, else the ones matched to the student's majors (ids only)."""
+
+    named = scholarship_lookup.named_colleges(text)
+
+    if named:
+        return named
+
+    try:
+        record = context.get("record") or {}
+        majors = target_majors(record, context.get("profile") or {})
+        cards = college_match.colleges_for_majors(majors, record, limit=7) if majors else []
+        known = college_match.scholarships_data()["colleges"]
+        return [card["id"] for card in cards if card["id"] in known][: scholarship_lookup.MAX_PAGES]
+    except Exception:
+        return []
 
 
 async def run_turn(

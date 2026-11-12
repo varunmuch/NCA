@@ -527,6 +527,8 @@ def grounding_corpus(context: dict, student_message: str) -> str:
             *student_turns,
             # Sourced passages (careers, colleges, scholarships): each has source/url/as_of.
             context.get("knowledge_text", ""),
+            # Scholarship pages fetched and cited this turn only (the context is per turn).
+            context.get("scholarship_corpus", ""),
             student_message,
         ]
     )

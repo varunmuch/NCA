@@ -80,7 +80,7 @@ export type MessageMetadata = {
   action?: CounselorAction;
   error?: boolean;
   // Catalog pages the reply's facts come from.
-  sources?: { id: string; title: string; url: string }[];
+  sources?: { id: string; title: string; url: string; fetched_at?: string; as_of?: string }[];
   // Figures or names removed because no source supported them.
   grounding?: { removed: { kind: string; text: string }[] };
   // The career page the counselor opened for a career the student named.
