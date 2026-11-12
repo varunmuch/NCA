@@ -546,7 +546,7 @@ def cited_sources(reply: str, awards: list[dict]) -> list[dict]:
     seen = set()
 
     for award in awards:
-        if award["name"] in seen or not _mentions(reply, award["name"]):
+        if award["name"] in seen or not (_mentions(reply, award["name"]) or (award.get("source_url") and award["source_url"] in reply)):
             continue
 
         seen.add(award["name"])

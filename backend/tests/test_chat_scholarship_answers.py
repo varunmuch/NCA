@@ -150,3 +150,33 @@ def test_confirm_line_added_only_when_reply_lacks_a_pointer():
     assert "official" in sa.confirm_line("FAMU has the Life-Gets-Better Scholarship.")
     assert sa.confirm_line("Check the official page for amounts.") == ""
     assert sa.confirm_line("I don't have a list of those.") == ""
+
+
+def test_crisis_sentence_ending_in_us_does_not_shield_the_next_claim():
+    """A 988 line ending in "U.S." is its own sentence, so a made-up figure after it is still removed."""
+    from app.services import grounding
+
+    reply = "If you are in crisis, call 988 anywhere in the U.S. Nurses earn $412,000 a year."
+    cleaned, _ = grounding.ground_reply(reply, "Registered nurses median pay $86,070.", [], note=False)
+
+    assert "988" in cleaned
+    assert "412,000" not in cleaned
+
+
+def test_confirm_line_never_says_we_have_no_data():
+    """Shown after sourced figures, so it must not claim we have none."""
+    from app.services import scholarship_answers
+
+    line = scholarship_answers.confirm_line("Bright Futures Academic Scholars need a 3.5 GPA and 100 service hours.")
+
+    assert line
+    assert "don't have" not in line.lower()
+
+
+def test_deadline_not_cited_for_a_shared_word():
+    """A reply that only says "Florida" or "federal" does not cite every deadline with that word."""
+    from app.services import scholarship_answers
+
+    entry = {"id": "ffaa", "title": "Florida Financial Aid Application", "date": "2027-08-31", "url": "https://example.gov", "as_of": "2026-11-01", "source": "x"}
+
+    assert scholarship_answers.cited_facts("Florida has many scholarships for federal aid.", [entry], False) == []

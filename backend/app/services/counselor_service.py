@@ -1164,6 +1164,8 @@ async def run_turn_stream(
                 ),
             )
 
+            unknown = []
+
             if context.get("scholarship_question"):
                 awards = context.get("scholarship_awards") or []
                 names = [*scholarship_lookup.cached_names(), *(award["name"] for award in awards)]
@@ -1184,7 +1186,8 @@ async def run_turn_stream(
                     output["reply"] = output["reply"].rstrip() + " " + confirm
 
             # Sourced deadline and Bright Futures facts the reply uses are cited, with their source and as-of date.
-            if context.get("deadline_entries") or context.get("bright_futures_text") or context.get("scholarship_question"):
+            # Not when the student named an award we can't verify: those turns carry no citations.
+            if not unknown and (context.get("deadline_entries") or context.get("bright_futures_text") or context.get("scholarship_question")):
                 output["sources"] = [
                     *output.get("sources", []),
                     *scholarship_answers.cited_facts(output["reply"], context.get("deadline_entries") or [], bool(context.get("bright_futures_text"))),

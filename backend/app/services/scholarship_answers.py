@@ -150,24 +150,16 @@ def cited_facts(reply: str, deadline_entries: list[dict], with_bright_futures: b
     lowered = reply.lower()
 
     for entry in deadline_entries:
-        key = (entry["title"].split()[-1] if entry["title"] else "").lower()
         day = _words_date(entry["date"]).split(" (")[0] if entry.get("date") else ""
         day_short = day.rsplit(",", 1)[0].lower() if day else ""
 
         entry_dates = re.findall(rf"\b(?:{grounding_months()})\.?\s+\d{{1,2}}", deadline_line(entry), re.IGNORECASE)
-        words = [w for w in re.findall(r"[a-z]{5,}", entry["title"].lower()) if w not in ("apply", "before", "graduate", "senior")]
 
-        if (key and key in lowered) or (day_short and day_short in lowered) or any(d.lower() in lowered for d in entry_dates) or any(w in lowered for w in words):
+        # Cited only when the reply uses this entry's date or its full title, never a shared word like "Florida".
+        if (entry["title"] and entry["title"].lower() in lowered) or (day_short and day_short in lowered) or any(d.lower() in lowered for d in entry_dates):
             cited.append({"id": f"DL{len(cited) + 1}", "title": entry["title"], "url": entry["url"], "as_of": entry["as_of"], "text": deadline_line(entry)})
 
-    data = scholarship_lookup._data()
-    seen = set()
-
-    for entry in data["colleges"].values():
-        for award in entry["awards"]:
-            if award["name"] not in seen and award["name"].lower() in lowered and entry.get("page"):
-                seen.add(award["name"])
-                cited.append({"id": f"AW{len(cited) + 1}", "title": award["name"], "url": entry["page"], "as_of": data.get("retrieved", "")})
+    # Cached award names are cited by scholarship_lookup.cited_sources, not twice here.
 
     text = bright_futures_text() if with_bright_futures else ""
 
@@ -207,7 +199,7 @@ def confirm_line(reply: str) -> str:
     if CONFIRM_WORDS.search(reply or ""):
         return ""
 
-    return "I don't have amounts or deadlines for these, so check the official financial aid page or ask your school counselor."
+    return "Amounts and deadlines can change, so confirm them on the official page or with your school counselor."
 
 
 def no_detail_sentence(college_ids: list[str] | None = None) -> str:

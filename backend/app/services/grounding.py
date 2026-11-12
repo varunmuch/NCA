@@ -228,7 +228,10 @@ def ungrounded_claims(
 
 
 # A full stop after "U.S." or "e.g." does not end a sentence: cutting there left fragments like "and $132,110 in Florida."
-SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bU\.S\.)(?<!\bU\.S\.A\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bPh\.D\.)(?<!\bDr\.)(?<!\bSt\.)\s+")
+_ABBREV = r"(?:(?<=\bU\.S\.)|(?<=\bU\.S\.A\.)|(?<=\be\.g\.)|(?<=\bi\.e\.)|(?<=\bPh\.D\.)|(?<=\bDr\.)|(?<=\bSt\.))"
+# Split at every sentence end, except an abbreviation followed by a lowercase word (the same sentence going on).
+# Only lowercase: a capital, digit or "$" after "U.S." starts a new sentence, so a crisis line never shields the next claim.
+SENTENCE_END = re.compile(r"(?<=[.!?])(?:(?<!\bU\.S\.)(?<!\bU\.S\.A\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bPh\.D\.)(?<!\bDr\.)(?<!\bSt\.)\s+|" + _ABBREV + r"\s+(?![a-z]))")
 
 
 def ground_reply(
