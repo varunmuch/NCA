@@ -45,7 +45,7 @@ from app.services import account_service
 from app.services.rate_limit import limited
 from app.services import memory_manage
 from app.services import career_catalog, career_fit_service, college_cost_service
-from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, service_hours, student_record
+from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, quick_quiz, service_hours, student_record
 from app.services import conversation_service as conversations
 from app.services import document_service as documents
 from app.services import plan_service as plans
@@ -189,7 +189,29 @@ async def get_interest_quiz(student_id: str = Student):
         "mode": "general",
         "goal": None,
         "result": await _quiz_result(student_id, profile),
+        "seed": quick_quiz.seed(profile),
     }
+
+
+class QuickQuizAnswers(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict, max_length=20)
+    auto: list[str] = Field(default_factory=list, max_length=20)
+
+
+@router.get("/me/quick-quiz")
+async def get_quick_quiz(student_id: str = Student):
+    """The 2-minute tap quiz: questions defined in code, plus this student's saved result."""
+
+    stored = await quick_quiz.load(student_id)
+
+    return {"questions": quick_quiz.public_questions(), "result": (stored or {}).get("result")}
+
+
+@router.post("/me/quick-quiz")
+async def submit_quick_quiz(payload: QuickQuizAnswers, student_id: str = Student):
+    """Three catalog careers with code-built reasons. Never writes interest_scores."""
+
+    return await quick_quiz.submit(student_id, payload.answers, payload.auto)
 
 
 async def _quiz_result(student_id: str, profile: dict) -> dict | None:
@@ -830,6 +852,18 @@ async def careers_for_me(student_id: str = Student):
 
     saved = set(await _saved_slugs(student_id))
     matches = career_catalog.match_careers(enriched, limit=9)
+
+    # Until the full quiz is done, the quick quiz's 3 matches lead "Picked for you"; a full result replaces them.
+    if not profile.get("interest_scores"):
+        first = []
+
+        for item in ((profile.get("quick_quiz") or {}).get("result") or {}).get("matches") or []:
+            career = career_catalog.get_career(item.get("slug", ""))
+
+            if career:
+                first.append({**career_catalog.summary(career), "match_reasons": [], "match_score": 0})
+
+        matches = (first + [m for m in matches if m["slug"] not in {f["slug"] for f in first}])[:9]
 
     return {
         "careers": [

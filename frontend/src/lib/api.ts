@@ -16,6 +16,8 @@ import type {
   InterestQuiz,
   InterestQuizAnswers,
   InterestQuizResult,
+  QuickQuestion,
+  QuickResult,
   CareerSummary,
   CareersMeta,
   ConversationDetail,
@@ -384,6 +386,11 @@ export const api = {
     }),
 
   interestQuiz: () => request<InterestQuiz>("/interest-quiz"),
+
+  quickQuiz: () => request<{ questions: QuickQuestion[]; result: QuickResult | null }>("/me/quick-quiz"),
+
+  submitQuickQuiz: (answers: Record<string, string>, auto: string[]) =>
+    request<QuickResult>("/me/quick-quiz", { method: "POST", body: json({ answers, auto }) }),
 
   quizFollowUps: () => request<QuizFollowUps>("/me/interest-quiz/follow-ups"),
 

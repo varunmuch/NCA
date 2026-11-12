@@ -163,6 +163,8 @@ def is_undecided(profile: dict) -> bool:
 
 # An undecided student sees discovery before the transcript (0.95); anyone with a goal or a quiz result keeps today's order.
 UNDECIDED_QUIZ_IMPORTANCE = 0.97
+# The 2-minute quick quiz comes first for an undecided student who hasn't taken it (discovery-first).
+UNDECIDED_QUICK_QUIZ_IMPORTANCE = 0.99
 
 
 def setup_candidates(profile: dict, record: dict, plan: dict | None, pending_facts: int) -> list[dict]:
@@ -173,6 +175,9 @@ def setup_candidates(profile: dict, record: dict, plan: dict | None, pending_fac
 
     missing = {item["key"] for item in record.get("missing") or []}
     steps = []
+
+    if is_undecided(profile) and not (profile.get("quick_quiz") or {}).get("result"):
+        steps.append(_step("setup:quick_quiz", "quiz", "Find 3 careers in 2 minutes", "Tap through a few this-or-that choices and get three careers to check out. No grades needed.", ["Tap the one you like more", "Skip any you can't pick", "Open a career that looks good"], 2, "You've seen your 3 careers.", "/quick-quiz", "Start the quick quiz", importance=UNDECIDED_QUICK_QUIZ_IMPORTANCE))
 
     if "transcript" in missing:
         steps.append(_step("setup:transcript", "transcript", "Upload your transcript", "Your grades decide which majors, colleges and scholarships are realistic for you. A photo or PDF of your unofficial transcript works.", ["Take a photo or find the PDF", "Upload it in your profile"], 10, "Your transcript shows in your profile.", "/profile#documents", "Add my transcript", importance=0.95))

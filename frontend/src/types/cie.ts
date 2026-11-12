@@ -832,6 +832,17 @@ export type InterestQuiz = {
   subjects: { options: string[]; max: number };
   training: { key: string; label: string; description: string }[];
   result: InterestQuizResult | null;
+  // Pre-fills from the 2-minute quick quiz (the student can change every one).
+  seed?: { activities: Record<string, number>; subjects: string[] } | null;
+};
+
+export type QuickQuestion = { id: string; prompt: string; options: { id: string; label: string }[] };
+
+export type QuickResult = {
+  matches: { slug: string; title: string; reasons: { text: string; signals: { kind: "quick_quiz" | "profile" | "fact"; label: string }[] }[] }[];
+  note: string;
+  links: { slug: string; title: string; href: string }[];
+  taken_at: string;
 };
 
 export type InterestQuizAnswers = {

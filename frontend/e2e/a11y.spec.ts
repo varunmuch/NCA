@@ -13,6 +13,7 @@ const pages = [
   { name: "Career page", path: "/explore/graphic-designers" },
   { name: "My Path", path: "/plan" },
   { name: "Profile", path: "/profile" },
+  { name: "Quick quiz", path: "/quick-quiz" },
 ];
 
 for (const { name, path } of pages) {

@@ -62,7 +62,18 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         )}
         {active === "grades" && <AcademicRecord withDocuments={false} />}
         {active === "documents" && <DocumentLibrary />}
-        {active === "quiz" && <InterestQuiz retake={retake === "1"} />}
+        {active === "quiz" && (
+          <div className="space-y-6">
+            <p className="text-ink-muted">
+              Short on time?{" "}
+              <Link href="/quick-quiz" className="inline-flex min-h-11 items-center font-semibold text-primary underline">
+                Try the 2-minute quick quiz
+              </Link>{" "}
+              first. It fills in some answers here.
+            </p>
+            <InterestQuiz retake={retake === "1"} />
+          </div>
+        )}
         {active === "memory" && (
           <div className="space-y-12">
             <MemoryReview />
