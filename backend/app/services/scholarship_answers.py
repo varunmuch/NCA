@@ -82,21 +82,100 @@ def relevant_deadlines(text: str, grade: int | None, today: date | None = None, 
     return chosen[:MAX_ENTRIES]
 
 
+def grounding_months() -> str:
+    from app.services import grounding
+
+    return grounding.MONTHS
+
+
+def deadline_line(entry: dict, today: date | None = None) -> str:
+    """One sourced line. A date on an entry that says it is open now is labeled as when it opened, never as a deadline."""
+
+    when = _words_date(entry["date"]) if entry.get("date") else ""
+    rule = _words_date(entry.get("rule") or "")
+    is_open = bool(when) and bool(re.search(r"\bopen(?:s|ed)?\b", f"{entry['id']} {rule}", re.IGNORECASE))
+    label = "opened on " if is_open else ("due " if when else "")
+    passed = " (this date has passed; say so)" if entry.get("date") and not is_open and date.fromisoformat(entry["date"]) < (today or date.today()) else ""
+    note = " (this is when it opened, not a due date; no due date is listed here, so say you don't have one)" if is_open else ""
+
+    return (
+        f"- {entry['title']}: {label}{when}{passed}{note}{' - ' if when and rule else ''}{rule} "
+        f"[source: {entry['source']}; {entry['url']}; as of {entry['as_of']}]"
+    )
+
+
 def deadlines_text(text: str, grade: int | None, today: date | None = None, entries: list[dict] | None = None) -> str:
     """Approved deadlines as sourced lines for the prompt and for grounding; empty when none fit."""
 
-    lines = []
+    return "\n".join(deadline_line(entry, today) for entry in relevant_deadlines(text, grade, today, entries))
 
-    for entry in relevant_deadlines(text, grade, today, entries):
-        when = _words_date(entry["date"]) if entry.get("date") else ""
-        rule = _words_date(entry.get("rule") or "")
-        passed = " (this date has passed; say so)" if entry.get("date") and date.fromisoformat(entry["date"]) < (today or date.today()) else ""
+
+def bright_futures_text() -> str:
+    """The state program's sourced levels and rules as lines for the prompt and for grounding; empty when the data lacks them."""
+
+    data = scholarship_lookup._data()
+    rules = (data.get("state") or {}).get("bright_futures") or {}
+    levels = rules.get("levels") or []
+
+    if not levels:
+        return ""
+
+    lines = [f"- {rules.get('name', 'Florida Bright Futures Scholarship')}: " + " ".join(rules.get("common") or [])]
+
+    for level in levels:
         lines.append(
-            f"- {entry['title']}: {when}{passed}{' - ' if when and rule else ''}{rule} "
-            f"[source: {entry['source']}; {entry['url']}; as of {entry['as_of']}]"
+            f"- {level['name']}: {level['weighted_gpa']:.2f} weighted GPA, SAT {level['sat']} or ACT {level['act']} or CLT {level['clt']}, "
+            f"{level['volunteer_hours']} volunteer hours or {level['paid_hours']} paid hours."
         )
 
+    lines.append(f"- {rules.get('hours_rule', '')} {rules.get('changes', '')}".rstrip())
+    lines.append(f"[source: {rules.get('source', '')}; {rules.get('source_url', '')}; as of {data.get('retrieved', '')}]")
+
     return "\n".join(lines)
+
+
+def hours_range() -> str:
+    """'75 to 100' from the Bright Futures data, or '' when it isn't there."""
+
+    levels = ((scholarship_lookup._data().get("state") or {}).get("bright_futures") or {}).get("levels") or []
+    hours = [level["volunteer_hours"] for level in levels if level.get("volunteer_hours")]
+
+    return f"{min(hours)} to {max(hours)}" if hours else ""
+
+
+def cited_facts(reply: str, deadline_entries: list[dict], with_bright_futures: bool) -> list[dict]:
+    """Sources entries (with their text) for the sourced deadline and Bright Futures facts the reply uses."""
+
+    cited = []
+    lowered = reply.lower()
+
+    for entry in deadline_entries:
+        key = (entry["title"].split()[-1] if entry["title"] else "").lower()
+        day = _words_date(entry["date"]).split(" (")[0] if entry.get("date") else ""
+        day_short = day.rsplit(",", 1)[0].lower() if day else ""
+
+        entry_dates = re.findall(rf"\b(?:{grounding_months()})\.?\s+\d{{1,2}}", deadline_line(entry), re.IGNORECASE)
+        words = [w for w in re.findall(r"[a-z]{5,}", entry["title"].lower()) if w not in ("apply", "before", "graduate", "senior")]
+
+        if (key and key in lowered) or (day_short and day_short in lowered) or any(d.lower() in lowered for d in entry_dates) or any(w in lowered for w in words):
+            cited.append({"id": f"DL{len(cited) + 1}", "title": entry["title"], "url": entry["url"], "as_of": entry["as_of"], "text": deadline_line(entry)})
+
+    data = scholarship_lookup._data()
+    seen = set()
+
+    for entry in data["colleges"].values():
+        for award in entry["awards"]:
+            if award["name"] not in seen and award["name"].lower() in lowered and entry.get("page"):
+                seen.add(award["name"])
+                cited.append({"id": f"AW{len(cited) + 1}", "title": award["name"], "url": entry["page"], "as_of": data.get("retrieved", "")})
+
+    text = bright_futures_text() if with_bright_futures else ""
+
+    if text and re.search(r"bright futures|academic scholars|medallion", lowered):
+        rules = scholarship_lookup._data()["state"]["bright_futures"]
+        cited.append({"id": f"BF{len(cited) + 1}", "title": rules.get("name", "Bright Futures"), "url": rules.get("source_url", ""), "as_of": scholarship_lookup._data().get("retrieved", ""), "text": text})
+
+    return cited
 
 
 def answerable(text: str, deadline_text: str) -> bool:
@@ -113,9 +192,28 @@ def optional_line(request: dict) -> str:
     if not labels:
         return ""
 
-    joined = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+    # One item only, to keep the answer short; the label's own "so I can see..." tail is dropped.
+    first = labels[0].split(", so ")[0]
 
-    return f"If you want me to narrow this down, you can add {joined} below."
+    return f"If you want me to narrow this down, you can add {first} below."
+
+
+CONFIRM_WORDS = re.compile(r"official|check (?:with|out)|school counselor|don['\u2019]t have", re.IGNORECASE)
+
+
+def confirm_line(reply: str) -> str:
+    """A scholarship answer always says where amounts and deadlines are confirmed; empty when the reply already does."""
+
+    if CONFIRM_WORDS.search(reply or ""):
+        return ""
+
+    return "I don't have amounts or deadlines for these, so check the official financial aid page or ask your school counselor."
+
+
+def no_detail_sentence(college_ids: list[str] | None = None) -> str:
+    """Plain decline plus where to check, for a figure or requirement the data does not hold."""
+
+    return "I don't have that exact detail in my data. " + where_to_check(college_ids)
 
 
 # ---- unknown named awards ----------------------------------------------------------------------

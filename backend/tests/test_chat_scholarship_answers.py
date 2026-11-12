@@ -92,3 +92,61 @@ def test_no_transcript_preamble_before_a_scholarship_answer(monkeypatch):
     assert not first.startswith("To check which") and first.startswith("Bright Futures may help")
     assert "narrow this down" in first and first.index("narrow") > first.index("Bright Futures may")
     assert "narrow this down" in deltas(events)
+
+
+# ---- chat-quality fix: sourced Bright Futures, opening dates, whole-sentence cuts, plain declines ----
+
+
+def test_bright_futures_text_has_sourced_levels_and_hours_range():
+    from app.services import scholarship_answers as sa
+
+    text = sa.bright_futures_text()
+
+    assert "3.50 weighted GPA" in text and "SAT 1330" in text and "as of" in text
+    assert sa.hours_range() == "75 to 100"
+
+
+def test_opening_date_is_labeled_opened_not_due():
+    from app.services import scholarship_answers as sa
+
+    entry = {"id": "fafsa-open", "title": "File the FAFSA", "date": "2026-09-23", "rule": "Open now", "source": "FSA", "url": "https://x.gov", "as_of": "2026-11-12"}
+    line = sa.deadline_line(entry)
+
+    assert "opened on September 23, 2026" in line and "not a due date" in line
+    assert "this date has passed" not in line
+
+
+def test_cited_facts_carry_text_the_reply_uses():
+    from app.services import scholarship_answers as sa
+
+    entry = {"id": "fafsa-open", "title": "File the FAFSA", "date": "2026-09-23", "rule": "Open now", "source": "FSA", "url": "https://x.gov", "as_of": "2026-11-12"}
+    cited = sa.cited_facts("The FAFSA opened September 23, 2026. Florida Academic Scholars need 3.50.", [entry], True)
+
+    assert any("September 23, 2026" in item["text"] for item in cited)
+    assert any("3.50" in item["text"] for item in cited)
+
+
+def test_us_abbreviation_does_not_split_a_bullet_into_a_fragment():
+    from app.services import grounding
+
+    reply = "- **AI Engineer** pays $140,300 in the U.S. and $999,999 in Florida."
+    cut, _ = grounding.ground_reply(reply, "AI Engineer pays $140,300", [], note=False)
+
+    assert "and $999,999 in Florida." not in cut
+    assert not cut.strip().startswith("- and")
+
+
+def test_no_detail_sentence_declines_and_points_to_official_page():
+    from app.services import scholarship_answers as sa
+
+    sentence = sa.no_detail_sentence()
+
+    assert sentence.startswith("I don't have that exact detail") and "counselor" in sentence
+
+
+def test_confirm_line_added_only_when_reply_lacks_a_pointer():
+    from app.services import scholarship_answers as sa
+
+    assert "official" in sa.confirm_line("FAMU has the Life-Gets-Better Scholarship.")
+    assert sa.confirm_line("Check the official page for amounts.") == ""
+    assert sa.confirm_line("I don't have a list of those.") == ""

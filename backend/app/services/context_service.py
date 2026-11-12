@@ -18,6 +18,7 @@ from app.db.models import CareerPlan, Conversation, Message, ProgressTask, Saved
 from app.services import (
     career_catalog,
     college_match,
+    scholarship_lookup,
     school_courses,
     service_hours,
     student_record,
@@ -521,6 +522,7 @@ def grounding_corpus(context: dict, student_message: str) -> str:
             context.get("record_text", ""),
             context.get("college_text", ""),
             context.get("deadlines_text", ""),
+            context.get("bright_futures_text", ""),
             context["documents_text"],
             context["candidates_text"],
             school_courses.catalog_text(with_description=True),
@@ -530,6 +532,8 @@ def grounding_corpus(context: dict, student_message: str) -> str:
             context.get("knowledge_text", ""),
             # Scholarship pages fetched and cited this turn only (the context is per turn).
             context.get("scholarship_corpus", ""),
+            # Cached award names (sourced data) are grounded on scholarship turns; a name not here is still removed.
+            "\n".join(scholarship_lookup.cached_names()) if context.get("scholarship_question") else "",
             student_message,
         ]
     )
@@ -707,6 +711,11 @@ def context_block(context: dict) -> str:
     if context.get("deadlines_text"):
         sections.append(
             "## Approved deadlines (official sources; give a date only from here, say when it was checked)\n" + context["deadlines_text"]
+        )
+
+    if context.get("bright_futures_text"):
+        sections.append(
+            "## Bright Futures (official state data; give its levels and figures only from here, say when it was checked)\n" + context["bright_futures_text"]
         )
 
     sections.append(

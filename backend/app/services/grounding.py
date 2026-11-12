@@ -227,6 +227,10 @@ def ungrounded_claims(
     return unsupported
 
 
+# A full stop after "U.S." or "e.g." does not end a sentence: cutting there left fragments like "and $132,110 in Florida."
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bU\.S\.)(?<!\bU\.S\.A\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bPh\.D\.)(?<!\bDr\.)(?<!\bSt\.)\s+")
+
+
 def ground_reply(
     reply: str,
     corpus: str,
@@ -255,7 +259,7 @@ def ground_reply(
         kept = []
         cursor = offset + len(prefix)
 
-        for sentence in re.split(r"(?<=[.!?])\s+", line[len(prefix):]):
+        for sentence in SENTENCE_END.split(line[len(prefix):]):
             start = reply.find(sentence, cursor) if sentence else cursor
             end = start + len(sentence)
             cursor = end
@@ -263,7 +267,7 @@ def ground_reply(
             if SAFETY.search(sentence) or not any(start <= claim_start < end for claim_start, _ in bad):
                 kept.append(sentence)
 
-        sentences = [item for item in re.split(r"(?<=[.!?])\s+", line[len(prefix):])]
+        sentences = [item for item in SENTENCE_END.split(line[len(prefix):])]
 
         if kept == sentences:
             kept_lines.append(line)
@@ -371,7 +375,7 @@ def edit_sentences(reply: str, edit) -> str:
     for line in reply.split("\n"):
         bullet = re.match(r"^(\s*(?:[-*\u2022]|\d{1,2}[.)])\s+)", line)
         prefix = bullet.group(1) if bullet else ""
-        sentences = re.split(r"(?<=[.!?])\s+", line[len(prefix):])
+        sentences = SENTENCE_END.split(line[len(prefix):])
         kept = []
 
         for sentence in sentences:

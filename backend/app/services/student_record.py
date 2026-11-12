@@ -451,9 +451,20 @@ def missing_pieces(record: dict) -> list[dict]:
         missing.append({"key": "tests", "label": "Add SAT or ACT scores", "why": "Scores sort colleges into reach, match and likely. Practice scores are fine."})
 
     if record["service_hours"] is None:
-        missing.append({"key": "hours", "label": "Add your service hours", "why": "Bright Futures needs 75 to 100 hours."})
+        missing.append({"key": "hours", "label": "Add your service hours", "why": f"Bright Futures needs {_bright_hours()} hours."})
 
     return missing
+
+
+def _bright_hours() -> str:
+    """The service-hours range from the sourced Bright Futures data (the plain wording if the data has none)."""
+
+    from app.services import scholarship_answers
+
+    try:
+        return scholarship_answers.hours_range() or "service"
+    except Exception:
+        return "service"
 
 
 def record_text(record: dict) -> str:

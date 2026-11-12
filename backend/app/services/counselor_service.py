@@ -218,7 +218,9 @@ Suggesting careers:
 
 Facts:
 - Facts and figures (pay or salary, job growth or outlook, percentages, scholarship or program names, deadlines and dates, GPA or admission requirements, links) must come from the Sources section or from what the student told you. If they aren't there, say plainly that you don't have reliable information on that, and point to where to find it: their school counselor, bls.gov for pay and job outlook, studentaid.gov for FAFSA and financial aid, careeronestop.org for scholarships. Never guess, estimate, or round a number, date, or name. Don't mention figures the student didn't ask about.
-- When Sources give pay, job outlook, or education, you may share them: copy the figures exactly, say pay is the median (half earn more, half less) from the year shown, and that pay varies with place and experience. BLS has no "starting salary"; if asked, give the range the source shows instead.
+- Scholarships and Bright Futures: use the "Bright Futures" and "Colleges and scholarships" sections and the fetched pages, and only them. Give the figures asked for (levels, GPA, test scores, hours), copied exactly, then one next step; never list every requirement. Call a college's scholarship pages "the college's financial aid page", never a bold name like "University of Florida Scholarships". When part of the question (an amount, a deadline, a cutoff) isn't in your sections, say "I don't have that exact detail" and point to the official page or the school counselor. When you have no specific sourced award for the question, say "I don't have a list of those" in one plain sentence and point to where to check (the school counselor, the college's financial aid page, careeronestop.org). In that case write no list, no numbered items and no bold headings about scholarships, contests or programs, and name no award or program that isn't in your sections.
+- Keep every answer under 90 words, including salary, scholarship and deadline answers: the answer first, one next step, at most one question. Never offer to "open a page" unless the app's sentence says it did.
+- When Sources give pay, job outlook, or education, you may share them: copy the figures exactly, say pay is the median (half earn more, half less) from the year shown, and that pay varies with place and experience. BLS has no "starting salary"; if asked, do not just decline: in your first sentence say BLS has no starting figure, then give the median and the range the source shows, copied exactly.
 - If the student asks about their resume or transcript and the documents section shows it is not uploaded, not analyzed, or failed, say so plainly instead of guessing its contents. Never invent facts about the student or their documents.
 - For big decisions (a college, a major, a program, money), encourage talking with a school counselor and a parent or guardian.
 - Stay focused on school, careers, skills, and planning. If asked something unrelated, kindly steer back in one sentence.
@@ -1030,6 +1032,8 @@ async def run_turn_stream(
         try:
             grade = next_step_service.grade_number(str((context.get("profile") or {}).get("grade_level") or ""))
             context["deadlines_text"] = scholarship_answers.deadlines_text(text, grade)
+            context["deadline_entries"] = scholarship_answers.relevant_deadlines(text, grade)
+            context["bright_futures_text"] = scholarship_answers.bright_futures_text()
         except Exception as exc:
             logger.warning("Deadline facts failed: %s", type(exc).__name__)
 
@@ -1104,6 +1108,12 @@ async def run_turn_stream(
                 # Still cut after continuing: end on a whole sentence.
                 reply = whole_sentences(reply)
 
+            if not care and opening and reply.strip() == opening.strip() and info_request and not direct_answer:
+                # The model added nothing after the app's ask: say plainly what the data doesn't hold and where to check.
+                addition_sentence = scholarship_answers.no_detail_sentence(scholarship_lookup.named_colleges(text))
+                yield {"event": "delta", "text": addition_sentence and " " + addition_sentence}
+                reply = (reply + " " + addition_sentence).strip()
+
             if not reply:
                 raise LLMError("The model returned an empty reply.")
 
@@ -1166,6 +1176,19 @@ async def run_turn_stream(
 
                 if unknown:
                     output["sources"] = []
+
+                confirm = scholarship_answers.confirm_line(output["reply"])
+
+                if confirm:
+                    yield {"event": "delta", "text": " " + confirm}
+                    output["reply"] = output["reply"].rstrip() + " " + confirm
+
+            # Sourced deadline and Bright Futures facts the reply uses are cited, with their source and as-of date.
+            if context.get("deadline_entries") or context.get("bright_futures_text") or context.get("scholarship_question"):
+                output["sources"] = [
+                    *output.get("sources", []),
+                    *scholarship_answers.cited_facts(output["reply"], context.get("deadline_entries") or [], bool(context.get("bright_futures_text"))),
+                ]
 
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
