@@ -177,7 +177,8 @@ def _top(profile):
 
 
 def test_undecided_student_gets_discovery_before_transcript():
-    assert _top({}) == "setup:quiz"
+    assert _top({}) in ("setup:quick_quiz", "setup:quiz")  # the 2-minute quick quiz is the discovery step (discovery-first)
+    assert _top({"quick_quiz": {"result": {"matches": []}}}) == "setup:quiz"
 
 
 def test_goal_or_quiz_result_keeps_todays_order():

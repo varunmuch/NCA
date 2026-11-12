@@ -684,6 +684,7 @@ export function InterestQuiz({ retake = false }: { retake?: boolean } = {}) {
   const [page, setPage] = useState(0);
   const [answers, setAnswers] = useState<InterestQuizAnswers>(emptyAnswers);
   const [submitting, setSubmitting] = useState(false);
+  const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -699,6 +700,17 @@ export function InterestQuiz({ retake = false }: { retake?: boolean } = {}) {
 
         setQuiz(loaded);
         setResult(loaded.result);
+
+        if (loaded.seed) {
+          // From the quick quiz: every one of these can be changed.
+          setAnswers((current) => ({
+            ...current,
+            activities: { ...loaded.seed!.activities, ...current.activities },
+            subjects: current.subjects.length ? current.subjects : loaded.seed!.subjects,
+          }));
+          setSeeded(true);
+        }
+
         setPart(loaded.result && !retake ? "result" : "intro");
       })
       .catch((caught) => !cancelled && setError(caught instanceof Error ? caught.message : "Couldn't load the quiz."));
@@ -765,6 +777,12 @@ export function InterestQuiz({ retake = false }: { retake?: boolean } = {}) {
   return (
     <div className="mx-auto max-w-3xl space-y-8 pb-10">
       <Stepper part={part} />
+
+      {seeded && part !== "about" && (
+        <p className="rounded-xl bg-primary-softer px-4 py-3 text-sm text-ink">
+          Some answers are filled in from your quick quiz. Change any you like.
+        </p>
+      )}
 
       {part === "activities" && (
         <ActivitiesPart

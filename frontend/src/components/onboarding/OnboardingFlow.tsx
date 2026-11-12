@@ -360,11 +360,11 @@ export function OnboardingFlow({ profile }: { profile: StudentProfile }) {
                 Let&apos;s find what fits{preferredName ? `, ${preferredName}` : ""}.
               </h1>
               <p className="mx-auto mt-3 max-w-md text-lg text-ink-muted">
-                The interest quiz takes about 5 minutes and shows careers that match you, with real pay and schools.
+                A quick quiz of this-or-that taps takes about 2 minutes and shows 3 careers to check out. You can skip any question.
               </p>
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                <Button size="lg" loading={saving} onClick={() => finish("/profile?tab=quiz")} icon={<Compass aria-hidden className="size-[18px]" />}>
-                  Take the quiz
+                <Button size="lg" loading={saving} onClick={() => finish("/quick-quiz")} icon={<Compass aria-hidden className="size-[18px]" />}>
+                  Find 3 careers in 2 minutes
                 </Button>
                 <Button size="lg" variant="secondary" disabled={saving} onClick={() => finish("/counselor?start=exploring")} icon={<MessageCircle aria-hidden className="size-[18px]" />}>
                   Just talk to my counselor
