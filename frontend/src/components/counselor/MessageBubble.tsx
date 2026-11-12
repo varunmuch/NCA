@@ -30,7 +30,7 @@ import { Markdown } from "@/components/ui/Markdown";
 import { TermHint } from "@/components/ui/TermHint";
 import { api } from "@/lib/api";
 import { formatTime } from "@/lib/format";
-import type { AgentAction, CareerSuggestion, InfoRequest, ChatMessage, CounselorAction, MessageMetadata, RecordUpdate, StudentFact } from "@/types/cie";
+import type { AgentAction, CareerSuggestion, ConfirmCard, InfoRequest, ChatMessage, CounselorAction, MessageMetadata, RecordUpdate, StudentFact } from "@/types/cie";
 
 import { ModuleResult } from "./ModuleResult";
 
@@ -404,12 +404,79 @@ function ProposedFacts({ facts }: { facts: StudentFact[] }) {
   );
 }
 
+/** One tap to make a stated goal or a chosen step official. Nothing changes until the tap; Undo puts it back. */
+function ConfirmCardView({ card, messageId, chosen }: { card: ConfirmCard; messageId: number | null; chosen: boolean }) {
+  const [done, setDone] = useState(chosen);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const label = card.kind === "goal" ? `Make ${card.title} my goal` : "Make this my next step";
+
+  async function change(accept: boolean) {
+    setBusy(true);
+    setProblem("");
+
+    try {
+      if (card.kind === "goal") {
+        await api.updateProfile({ career_aspiration: accept ? card.title : (card.previous ?? "") });
+      } else if (accept) {
+        if (messageId == null) {
+          return;
+        }
+
+        await api.chooseNextStep(messageId);
+      } else {
+        await api.unchooseNextStep();
+      }
+
+      setDone(accept);
+    } catch {
+      setProblem("That didn't save. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-xl border border-primary/25 bg-primary-softer p-3.5" data-testid="confirm-card">
+      {card.kind === "next_step" && <p className="mb-2 text-sm text-ink">{card.title}</p>}
+      <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+        {done ? (
+          <>
+            <span className="text-sm font-semibold text-primary-ink">
+              {card.kind === "goal" ? `${card.title} is now your goal.` : "Saved as your next step."}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void change(false)}
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium text-ink disabled:opacity-50"
+            >
+              Undo
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={busy || (card.kind === "next_step" && messageId == null)}
+            onClick={() => void change(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+          >
+            <Check aria-hidden className="size-4" /> {label}
+          </button>
+        )}
+      </div>
+      {problem && <p role="alert" className="mt-2 text-sm text-ink">{problem}</p>}
+    </div>
+  );
+}
+
 export function MessageBubble({
   message,
   isLast,
   onQuickReply,
   onAction,
   onRetry,
+  onRegenerate,
   disabled,
   compact = false,
 }: {
@@ -418,6 +485,7 @@ export function MessageBubble({
   onQuickReply: (text: string) => void;
   onAction: (action: CounselorAction) => void;
   onRetry: () => void;
+  onRegenerate?: () => void;
   disabled: boolean;
   // The floating counselor: no avatar column, tighter padding.
   compact?: boolean;
@@ -632,6 +700,21 @@ export function MessageBubble({
               );
             })}
           </div>
+        )}
+
+        {!metadata.streaming && metadata.confirm_card && (
+          <ConfirmCardView card={metadata.confirm_card} messageId={message.id} chosen={Boolean(metadata.chosen)} />
+        )}
+
+        {!metadata.streaming && isLast && onRegenerate && message.id != null && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRegenerate}
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+          >
+            <RefreshCw aria-hidden className="size-4" /> Regenerate
+          </button>
         )}
 
         {message.created_at && <p className="mt-2 text-[11px] text-ink-soft">{formatTime(message.created_at)}</p>}

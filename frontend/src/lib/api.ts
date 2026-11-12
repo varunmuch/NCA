@@ -246,17 +246,30 @@ export const api = {
    */
   streamMessage: async (
     payload: { conversation_id?: string | null; text: string; action?: CounselorAction | null; page?: string },
-    onEvent: (event: CounselorStreamEvent) => void
+    onEvent: (event: CounselorStreamEvent) => void,
+    // signal: Stop aborts the request (the server then closes the model stream).
+    // regenerateFor: answer that conversation's latest student message again.
+    options: { signal?: AbortSignal; regenerateFor?: string } = {}
   ): Promise<CounselorTurnResponse> => {
     let response: Response;
 
     try {
-      response = await fetch(`${BASE}/me/counselor/messages/stream`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: json(payload),
-      });
-    } catch {
+      response = await fetch(
+        options.regenerateFor
+          ? `${BASE}/me/conversations/${options.regenerateFor}/regenerate`
+          : `${BASE}/me/counselor/messages/stream`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: options.regenerateFor ? undefined : json(payload),
+          signal: options.signal,
+        }
+      );
+    } catch (error) {
+      if (options.signal?.aborted) {
+        throw error;
+      }
+
       throw new ApiError("You seem to be offline. Check your connection and try again.", 0);
     }
 
@@ -322,6 +335,11 @@ export const api = {
 
     return result.final;
   },
+
+  chooseNextStep: (messageId: number) =>
+    request<NextStepResponse>("/me/next-step/chosen", { method: "POST", body: json({ message_id: messageId }) }),
+
+  unchooseNextStep: () => request<NextStepResponse>("/me/next-step/chosen", { method: "DELETE" }),
 
   modelHealth: () => request<{ available: boolean }>("/health/model"),
 

@@ -315,6 +315,16 @@ async def recall(student_id: str, conversation_id: str | None, query: str, floor
         return Recall()
 
 
+async def drop_reply(student_id: str, conversation_id: str, message_id: int, *, factory=None) -> None:
+    """Regenerate: the replaced reply leaves memory. Best effort, ids only in logs."""
+
+    async def work() -> None:
+        async with store.student_scope(factory or _factory(), student_id) as db:
+            await store.drop_reply(db, student_id, conversation_id, message_id)
+
+    await _guarded("drop_reply", work)
+
+
 async def record_recall(student_id: str, message_id: int, context: dict, *, factory=None) -> None:
     """After the reply: log which chunks fed it (ids, ranks, scores; no text)."""
     info = (context or {}).get("memory_recall") or {}

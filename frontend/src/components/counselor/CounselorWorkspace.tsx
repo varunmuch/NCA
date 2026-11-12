@@ -27,7 +27,16 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ErrorNotice, Skeleton, ThinkingDots } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
-import type { ChatMessage, ConversationSummary, CounselorAction, StudentDocument, StudentFact } from "@/types/cie";
+import type { ChatMessage, ConversationSummary, CounselorAction, ProgressStep, StudentDocument, StudentFact } from "@/types/cie";
+
+// Fixed copy for each real step the server reports.
+const PROGRESS_COPY: Record<ProgressStep, string> = {
+  profile: "Looking at your profile…",
+  memory: "Remembering what we talked about…",
+  scholarships: "Checking official scholarship pages…",
+  career_page: "Getting that career page ready…",
+  writing: "Writing your answer…",
+};
 
 import { Composer, type ComposerHandle } from "./Composer";
 import { ConversationList } from "./ConversationList";
@@ -221,6 +230,8 @@ export function CounselorWorkspace({
   const [loadError, setLoadError] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingLabel, setPendingLabel] = useState("");
+  const [progress, setProgress] = useState<ProgressStep | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [modelAvailable, setModelAvailable] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
@@ -406,7 +417,15 @@ export function CounselorWorkspace({
 
   useEffect(() => () => window.cancelAnimationFrame(reveal.current.frame), []);
 
-  async function send(text: string, action?: CounselorAction) {
+  function stop() {
+    abortRef.current?.abort();
+  }
+
+  async function regenerate() {
+    await send("", undefined, true);
+  }
+
+  async function send(text: string, action?: CounselorAction, again = false) {
     if (sending) {
       return;
     }
@@ -421,9 +440,16 @@ export function CounselorWorkspace({
 
     follow(true);
     stopReveal();
-    setMessages((current) => [...current.filter((message) => !message.metadata.error), optimistic]);
+    setMessages((current) =>
+      again
+        ? current.filter((message, index) => !(index === current.length - 1 && message.role === "assistant"))
+        : [...current.filter((message) => !message.metadata.error), optimistic]
+    );
     setSending(true);
+    setProgress(null);
     setPendingLabel(action ? `Building your ${ACTION_META[action].label.toLowerCase()}…` : "");
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     const withoutDraft = (current: ChatMessage[]) => current.filter((message) => !message.metadata.streaming);
 
@@ -431,22 +457,24 @@ export function CounselorWorkspace({
       const result = await api.streamMessage(
         { conversation_id: conversationId, text, action: action ?? null },
         (event) => {
-          if (event.event === "start") {
+          if (event.event === "progress") {
+            setProgress(event.step);
+          } else if (event.event === "start") {
             adoptConversation(event.conversation_id);
             // Swap the optimistic message for the saved one and open an
             // empty reply that fills in as text arrives.
-            setMessages((current) => [
-              ...current.slice(0, -1),
-              event.user_message,
-              { id: null, role: "assistant", content: "", metadata: { streaming: true }, created_at: null },
-            ]);
+            const draft: ChatMessage = { id: null, role: "assistant", content: "", metadata: { streaming: true }, created_at: null };
+            setMessages((current) =>
+              again ? [...current, draft] : [...current.slice(0, -1), event.user_message, draft]
+            );
           } else if (event.event === "delta") {
             // Text is revealed at a steady pace by the reveal loop, even
             // when the network delivers it in one burst.
             reveal.current.target += event.text;
             startReveal();
           }
-        }
+        },
+        { signal: controller.signal, regenerateFor: again ? (conversationId ?? undefined) : undefined }
       );
 
       // Let the visible text catch up before the saved reply replaces it.
@@ -469,10 +497,18 @@ export function CounselorWorkspace({
         ...withoutDraft(current),
         { id: null, role: "assistant", content: "", metadata: { error: true }, created_at: null },
       ]);
-      toast(error instanceof Error ? error.message : "The counselor couldn't answer just now.", "error");
+
+      if (controller.signal.aborted) {
+        // Stopped by the student: the message is saved and "Try again" answers it.
+        toast("Stopped. Your message is saved.", "success");
+      } else {
+        toast(error instanceof Error ? error.message : "The counselor couldn't answer just now.", "error");
+      }
     } finally {
       stopReveal();
+      abortRef.current = null;
       setSending(false);
+      setProgress(null);
       setPendingLabel("");
     }
   }
@@ -673,6 +709,7 @@ export function CounselorWorkspace({
                   onQuickReply={(text) => void send(text)}
                   onAction={onAction}
                   onRetry={() => void retry()}
+                  onRegenerate={conversationId ? () => void regenerate() : undefined}
                   disabled={sending}
                 />
               ))}
@@ -684,8 +721,16 @@ export function CounselorWorkspace({
                   </span>
                   <div className="flex items-center gap-3 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 shadow-[var(--shadow-card)]">
                     <ThinkingDots />
-                    <span className="text-sm text-ink-muted">{pendingLabel || "Reading your transcript, resume and quiz…"}</span>
-                    <span className="sr-only">Your counselor is writing</span>
+                    <span className="text-sm text-ink-muted" data-testid="chat-progress">
+                      {(progress && PROGRESS_COPY[progress]) || pendingLabel || "Working on your answer…"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={stop}
+                      className="min-h-11 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-primary-softer"
+                    >
+                      Stop
+                    </button>
                   </div>
                 </div>
               )}

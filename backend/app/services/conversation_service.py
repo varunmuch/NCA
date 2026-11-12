@@ -268,6 +268,20 @@ async def set_title_if_default(conversation_id: str, title: str) -> None:
             await db.commit()
 
 
+async def remove_message(student_id: str, conversation_id: str, message_id: int) -> None:
+    """Delete one message of this student's own conversation (a replaced reply)."""
+
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            delete(Message).where(
+                Message.id == message_id,
+                Message.conversation_id == conversation_id,
+                Message.student_id == student_id,
+            )
+        )
+        await db.commit()
+
+
 async def delete_conversation(student_id: str, conversation_id: str) -> None:
     """
     Permanently remove a conversation and its messages.
