@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, grounding, major_agent, record_updates, safety, school_courses, service_hours, student_record
+from app.services import agent, career_catalog, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, major_agent, next_step_service, record_updates, safety, school_courses, service_hours, student_record, text_clean, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -169,6 +169,7 @@ EXTRAS_SCHEMA = {
             "maxItems": 4,
         },
         "plan_change": {"type": "string", "maxLength": 200},
+        "stuck": {"type": "boolean"},
     },
     "required": [
         "plan_change",
@@ -223,6 +224,7 @@ Facts:
 Safety comes first:
 - If a student seems distressed, hopeless, or mentions self-harm, abuse, being hurt, or not being safe, stop career talk. Respond with care, encourage them to talk to a trusted adult right away (a parent, teacher, or their school counselor), and tell them they can call or text 988, the Suicide & Crisis Lifeline, any time. If they are in immediate danger, tell them to call 911.
 - If a student is only stressed about school or college (nerves, a hard week, a lot to do), say one caring sentence, suggest a trusted adult if it fits, and keep helping with what they asked.
+- If a student is stuck or lost ("idk", "where do I start", too many choices): one short sentence that says it's okay, then ONE step that takes 10 minutes or less, at most 3 choices, at most one question, and offer to pick for them. No lists of options beyond that.
 
 Format: plain Markdown, paragraphs separated by a blank line, **bold** rarely. Never output JSON, field names, or source ids like [S1]."""
 
@@ -255,6 +257,7 @@ EXTRAS_PROMPT = """You add the interactive parts around a career counselor's rep
 - conversation_title: a 3-6 word title for this conversation.
 - source_ids: ids of the Sources (like "S1") whose facts the reply uses. [] if it uses none.
 - careers_mentioned: job titles the student named in their LATEST message as something they want to do or are curious about, in their words (like "software engineer", "marine biologist"). [] if none.
+- stuck: true when the student's latest message says they are lost, stuck, overwhelmed, or don't know where to start or what to do; otherwise false.
 - plan_change: only when the reply recommends ONE decided change to the student's My Path (swap or add a class, swap a college, change a step) that hasn't been made yet, that change as one short instruction ("Replace AP Chemistry with AP Physics 1 in 11th grade"). "" when the reply lays out options, asks them to choose, or nothing in the plan should change."""
 
 
@@ -314,6 +317,7 @@ def _validate_output(
     sources: list[dict] | None = None,
     allow_careers: bool = True,
     recalled: str = "",
+    allow: str | None = "",
 ) -> dict:
     """
     Check everything the model proposed. With a corpus (the streamed chat
@@ -321,6 +325,10 @@ def _validate_output(
     removed from the reply, and career cards are taken from the careers
     the corrected reply names.
     """
+
+    if allow is not None:
+        # Other-script fragments the model slipped in; a student's own language stays. Never on care turns.
+        output = text_clean.scrub_foreign(output, allow + " " + student_message)
 
     candidate_slugs = {candidate["slug"] for candidate in candidates}
     follow_up = output.get("follow_up_question", "")
@@ -883,6 +891,7 @@ async def run_turn_stream(
     # conversation gets care even when the newest message is mild.
     recent = await _recent_student_texts(conversation.id, text)
     care = safety.needs_care(text) or safety.needs_care_recent(recent)
+    stuck = False
     check_in = False
 
     if care and not retry:
@@ -1037,6 +1046,7 @@ async def run_turn_stream(
                 corpus=grounding_corpus(context, text),
                 recalled=recalled_corpus(context),
                 sources=context.get("sources"),
+                allow=None if care else "",
                 # Discover before recommending: no cards until we know enough,
                 # unless the student asked about a specific career.
                 allow_careers=not care
@@ -1048,6 +1058,21 @@ async def run_turn_stream(
 
             # Facts about colleges come from official data; unbacked praise goes.
             output["reply"] = college_match.strip_college_praise(output["reply"]).strip() or output["reply"]
+
+            stuck = not care and unstuck.is_stuck(text, extras)
+
+            if stuck:
+                # One question, up to 3 choices, a "Pick for me" default; the care path above always wins.
+                output["reply"], output["quick_replies"] = unstuck.shape(output["reply"], output["quick_replies"])
+
+            if not care and not info_request and not any(item["kind"] in ("ask", "change_minor") for item in agent_actions):
+                # The reply ends with the same next step Home shows, unless it asks its one question.
+                step = await next_step_service.counselor_step(student_id)
+                tailed = next_step_service.with_next_step_tail(output["reply"], output.get("follow_up_question", ""), step)
+
+                if tailed != output["reply"]:
+                    yield {"event": "delta", "text": tailed[len(output["reply"]):]}
+                    output["reply"] = tailed
 
             if care:
                 # No buttons pulling toward plans or careers in a crisis turn, and no facts to save.
@@ -1126,6 +1151,16 @@ async def run_turn_stream(
 
     if output.get("sources"):
         metadata["sources"] = output["sources"]
+
+    if not care:
+        # Metadata only: the reply text is never changed. Hints come from sourced glossary entries.
+        hints = glossary_service.hints_for(output["reply"])
+
+        if hints:
+            metadata["glossary"] = hints
+
+        if stuck:
+            metadata["stuck"] = True
 
     if (output.get("grounding") or {}).get("removed"):
         # Kept so evals and staff can see what was taken out, and why.

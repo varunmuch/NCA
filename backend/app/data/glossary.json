@@ -1,0 +1,182 @@
+[
+  {
+    "term": "GPA (weighted and unweighted)",
+    "aliases": [],
+    "definition": "Your GPA is one number that sums up your grades, with each grade worth points. A weighted GPA gives extra points for harder classes, like an A in an AP class counting as 5.0 instead of the usual 4.0.",
+    "source": "College Board, BigFuture college admission glossary",
+    "url": "https://bigfuture.collegeboard.org/get-in/applying-101/college-admission-glossary",
+    "as_of": "2026-11-12",
+    "quote": "A number that shows overall academic performance. It's computed by assigning a point value to each grade you earn. ... some high schools assign the value of 5.0 (instead of the standard 4.0) for an A earned in an AP class."
+  },
+  {
+    "term": "FAFSA",
+    "aliases": [],
+    "definition": "The FAFSA is the free federal form you fill out to apply for money for college. It is the first step for both federal and state aid.",
+    "source": "Florida Shines (Florida Department of Education)",
+    "url": "https://www.floridashines.org/pay-for-college",
+    "as_of": "2026-11-12",
+    "quote": "The Free Application for Federal Student Aid (FAFSA) is the first step to applying for federal and state financial aid."
+  },
+  {
+    "term": "Dual enrollment",
+    "aliases": [],
+    "definition": "Dual enrollment lets you take a college course while you are still in high school. The class counts toward your high school diploma and toward a college certificate or degree.",
+    "source": "Florida Statutes s. 1007.271(1), Florida Senate",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2025/1007.271",
+    "as_of": "2026-11-12",
+    "quote": "The dual enrollment program is the enrollment of an eligible secondary student or home education student"
+  },
+  {
+    "term": "AP (Advanced Placement)",
+    "aliases": [],
+    "definition": "AP classes are college-level classes you take in high school, each with an exam at the end. A good exam score can earn you college credit.",
+    "source": "College Board, AP Students",
+    "url": "https://apstudents.collegeboard.org/what-is-ap",
+    "as_of": "2026-11-12",
+    "quote": "The AP Program offers college-level courses and exams that you can take in high school."
+  },
+  {
+    "term": "IB (International Baccalaureate)",
+    "aliases": [],
+    "definition": "IB is a demanding high school program with an international focus. IB classes can earn college credit and lead to an IB Diploma.",
+    "source": "Pasco County Schools (Florida)",
+    "url": "https://pasco.k12.fl.us/iasc/high-school-accelerated-opportunities",
+    "as_of": "2026-11-12",
+    "quote": "IB courses provide the opportunity to earn college credit as well as the IB Diploma."
+  },
+  {
+    "term": "AICE (Cambridge)",
+    "aliases": [],
+    "definition": "AICE is a challenging Cambridge program that gets you ready for college, and you can pick classes that fit your interests. It can earn college credit and an AICE Diploma.",
+    "source": "Pasco County Schools (Florida)",
+    "url": "https://pasco.k12.fl.us/iasc/high-school-accelerated-opportunities",
+    "as_of": "2026-11-12",
+    "quote": "This curriculum offers the opportunity for college credit and an AICE Diploma."
+  },
+  {
+    "term": "Bright Futures (FAS and FMS)",
+    "aliases": [],
+    "definition": "Bright Futures is a Florida scholarship for recent high school graduates, based mostly on grades and test scores. The two main levels are Florida Academic Scholars (FAS) and Florida Medallion Scholars (FMS).",
+    "source": "Florida Shines; Florida Bright Futures (floridabrightfutures.gov)",
+    "url": "https://www.floridashines.org/pay-for-college",
+    "as_of": "2026-11-12",
+    "quote": "Bright Futures Scholarships are awarded, based primarily on academic achievement, to recent Florida high school graduates"
+  },
+  {
+    "term": "CTE and industry certification",
+    "aliases": [],
+    "definition": "Career and technical education (CTE) is a set of classes that build skills for a real job. Some CTE classes end with an industry certification, a credential employers recognize.",
+    "source": "Pasco County Schools (Florida); Florida Statutes s. 1008.44",
+    "url": "https://pasco.k12.fl.us/iasc/high-school-accelerated-opportunities",
+    "as_of": "2026-11-12",
+    "quote": "A career pathway is a series of structured and aligned educational experiences designed to equip students with occupational exposure and the skill set necessary to succeed in those occupations."
+  },
+  {
+    "term": "Credit (high school)",
+    "aliases": [],
+    "definition": "A credit is what you earn for passing a class, and you need a set number to graduate. In Florida, one full credit means at least 135 hours of class time.",
+    "source": "Florida Statutes s. 1003.436(1)(a), Florida Senate",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2025/1003.436",
+    "as_of": "2026-11-12",
+    "quote": "One full credit means a minimum of 135 hours of bona fide instruction in a designated course of study"
+  },
+  {
+    "term": "Transcript",
+    "aliases": [],
+    "definition": "Your transcript is the official record of the classes you took and your grades. Colleges usually ask for it when you apply.",
+    "source": "College Board, BigFuture college admission glossary",
+    "url": "https://bigfuture.collegeboard.org/get-in/applying-101/college-admission-glossary",
+    "as_of": "2026-11-12",
+    "quote": "The official record of your coursework at a school or college. Your high school transcript is usually required for college admission"
+  },
+  {
+    "term": "SAT",
+    "aliases": [],
+    "definition": "The SAT is a test many colleges use for admission, scholarships and class placement. It has a Reading and Writing section and a Math section.",
+    "source": "College Board, BigFuture college admission glossary",
+    "url": "https://bigfuture.collegeboard.org/get-in/applying-101/college-admission-glossary",
+    "as_of": "2026-11-12",
+    "quote": "A standardized test used by many colleges and universities for admissions, scholarships, and placement."
+  },
+  {
+    "term": "ACT",
+    "aliases": [],
+    "definition": "The ACT is a test that shows how ready you are for college, and all U.S. colleges accept it. It covers English, math, reading and science; science and writing are optional.",
+    "source": "ACT",
+    "url": "https://www.act.org/content/act/en/products-and-services/the-act.html",
+    "as_of": "2026-11-12",
+    "quote": "The ACT measures college readiness and can be used for college admissions."
+  },
+  {
+    "term": "PSAT/NMSQT",
+    "aliases": [],
+    "definition": "The PSAT/NMSQT is a practice SAT that most students take in October of 10th or 11th grade. Your 11th-grade score is also how you enter the National Merit Scholarship Program.",
+    "source": "College Board, SAT Suite FAQ",
+    "url": "https://satsuite.collegeboard.org/sat-suite-benefits-students-parents/faq/psat-nmsqt",
+    "as_of": "2026-11-12",
+    "quote": "The PSAT/NMSQT is the qualifying test for the National Merit® Scholarship Program."
+  },
+  {
+    "term": "Pell Grant",
+    "aliases": [],
+    "definition": "A Pell Grant is federal money for college for undergraduate students who have a lot of financial need. You apply for it by filling out the FAFSA.",
+    "source": "Texas Comptroller of Public Accounts",
+    "url": "https://comptroller.texas.gov/programs/education/msp/funding/aid/federal-programs/fdfpg.php",
+    "as_of": "2026-11-12",
+    "quote": "Federal Pell Grants are awarded only to undergraduate students who display exceptional financial need"
+  },
+  {
+    "term": "Net price",
+    "aliases": [],
+    "definition": "Net price is what college really costs you. It is the full cost of attendance minus the grants and scholarships you get.",
+    "source": "College Board, BigFuture",
+    "url": "https://bigfuture.collegeboard.org/pay-for-college/paying-your-share/focus-on-net-price-not-sticker-price",
+    "as_of": "2026-11-12",
+    "quote": "Your net price is a college’s cost of attendance minus the grants and scholarships you receive."
+  },
+  {
+    "term": "Financial aid",
+    "aliases": [],
+    "definition": "Financial aid is money given or loaned to you to help pay for college. It can come from the government, colleges or private groups.",
+    "source": "College Board, BigFuture college admission glossary",
+    "url": "https://bigfuture.collegeboard.org/get-in/applying-101/college-admission-glossary",
+    "as_of": "2026-11-12",
+    "quote": "Money given or loaned to you to help pay for college."
+  },
+  {
+    "term": "Major",
+    "aliases": [],
+    "definition": "A major is the main subject you study in college. It is a planned set of classes that makes up most or all of your degree.",
+    "source": "University of Florida, Academic Approval definitions",
+    "url": "https://approval.ufl.edu/help/definitions/",
+    "as_of": "2026-11-12",
+    "quote": "An organized curriculum offered as part or all of an existing or proposed degree program."
+  },
+  {
+    "term": "Minor",
+    "aliases": [],
+    "definition": "A minor is a second, smaller subject you study in college. It shows you did a solid amount of work outside your major.",
+    "source": "University of Florida, Academic Approval definitions",
+    "url": "https://approval.ufl.edu/help/definitions/",
+    "as_of": "2026-11-12",
+    "quote": "A minor is an organized undergraduate curriculum that demonstrates a student has completed a significant body of work outside the undergraduate major."
+  },
+  {
+    "term": "State college",
+    "aliases": [],
+    "definition": "Florida's state colleges are public colleges that offer two-year associate degrees and some four-year bachelor's degrees. Their goal is to train people for jobs Florida needs.",
+    "source": "Florida Statutes s. 1001.60(1), Florida Senate",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2025/1001.60",
+    "as_of": "2026-11-12",
+    "quote": "provide associate and baccalaureate degrees that will best meet the state’s employment needs"
+  },
+  {
+    "term": "Prerequisite",
+    "aliases": [],
+    "definition": "A prerequisite is something you must finish before you can take a certain class. Often it is an earlier class in the same subject.",
+    "source": "University of Florida, Academic Approval definitions",
+    "url": "https://approval.ufl.edu/help/definitions/",
+    "as_of": "2026-11-12",
+    "quote": "Requirements that must be satisfied prior to enrollment in the course."
+  }
+]

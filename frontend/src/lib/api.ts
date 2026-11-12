@@ -8,6 +8,10 @@ import type {
   CareerDetail,
   CareerInsights,
   CareerRoadmap,
+  CostCompareResponse,
+  GlossaryTerm,
+  NextStepResponse,
+  SavedNextAction,
   InterestQuiz,
   InterestQuizAnswers,
   InterestQuizResult,
@@ -426,9 +430,32 @@ export const api = {
   savedCareers: () => request<{ careers: CareerSummary[] }>("/me/saved-careers"),
 
   setCareerSaved: (slug: string, saved: boolean) =>
-    request<{ slug: string; saved: boolean }>(
+    request<{ slug: string; saved: boolean; next_action?: SavedNextAction | null }>(
       `/me/saved-careers/${encodeURIComponent(slug)}`,
       { method: saved ? "PUT" : "DELETE" }
+    ),
+
+  nextStep: () => request<NextStepResponse>("/me/next-step"),
+
+  actOnNextStep: (id: string, action: "done" | "snooze" | "dismiss") =>
+    request<NextStepResponse>(`/me/next-step/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
+
+  compareColleges: (ids: string[]) =>
+    request<CostCompareResponse>(`/me/colleges/compare?ids=${ids.map(encodeURIComponent).join(",")}`),
+
+  glossary: () => request<{ terms: GlossaryTerm[] }>("/glossary"),
+
+  setRoadmapStep: (slug: string, key: string, done: boolean) =>
+    request<CareerRoadmap>(
+      `/careers/${encodeURIComponent(slug)}/roadmap/steps/${encodeURIComponent(key)}/${done ? "done" : "undo"}`,
+      { method: "POST" }
+    ),
+
+  refreshRoadmap: (slug: string) =>
+    request<CareerRoadmap>(
+      `/careers/${encodeURIComponent(slug)}/roadmap/refresh`,
+      { method: "POST" },
+      "We couldn't update your roadmap just now. Please try again."
     ),
 
   plans: () => request<{ plans: PlanSummary[] }>("/me/plans"),

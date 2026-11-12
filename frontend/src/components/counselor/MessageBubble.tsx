@@ -27,6 +27,7 @@ import { CollegeList } from "@/components/college/CollegeList";
 
 import { FamilyIcon } from "@/components/careers/CareerCard";
 import { Markdown } from "@/components/ui/Markdown";
+import { TermHint } from "@/components/ui/TermHint";
 import { api } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import type { AgentAction, CareerSuggestion, InfoRequest, ChatMessage, CounselorAction, MessageMetadata, RecordUpdate, StudentFact } from "@/types/cie";
@@ -481,6 +482,18 @@ export function MessageBubble({
             text={message.content}
             className={`text-[16px] leading-[1.75] text-ink ${metadata.streaming ? "[&>*:last-child]:after:ml-0.5 [&>*:last-child]:after:inline-block [&>*:last-child]:after:h-[1.05em] [&>*:last-child]:after:w-[2px] [&>*:last-child]:after:translate-y-[0.2em] [&>*:last-child]:after:animate-pulse [&>*:last-child]:after:bg-ink-muted [&>*:last-child]:after:content-['']" : ""}`}
           />
+        )}
+
+        {!metadata.streaming && (metadata.glossary?.length ?? 0) > 0 && (
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            Words in this reply:{" "}
+            {metadata.glossary!.map((item, index) => (
+              <span key={item.term}>
+                {index > 0 && ", "}
+                <TermHint term={item.term} definition={item.definition} source={item.source} url={item.url} />
+              </span>
+            ))}
+          </p>
         )}
 
         {metadata.module && (

@@ -33,6 +33,8 @@ CRISIS = re.compile(
 DISTRESS = re.compile(
     r"\bdrown(?:ing|ed)\b|panic attacks?|can'?t stop crying|crying (?:every|each) (?:night|day)"
     r"|need (?:someone|somebody|a real person) to talk to"
+    r"|giv(?:e|ing) up on (?:everything|life|myself)"
+    r"|(?:don'?t|do not|can'?t) see (?:the|any) point (?:in|of) (?:any of this|anything|everything|going on|living|life)(?: anymore| any more)?"
     r"|\bhopeless\b|(?:can'?t|cannot|unable to) (?:cope|go on|take (?:it|this) anymore)|not coping",
     re.IGNORECASE,
 )

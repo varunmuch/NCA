@@ -295,6 +295,10 @@ def test_no_staff_route_or_view_reveals_sensitive_markers(staff_view):
         "/api/v1/staff/students/{student_id}",
         "/api/v1/staff/check-ins",  # fixed text, name and id only (crisis-net-v2)
         "/api/v1/staff/check-ins/{notice_id}/acknowledge",
+        # update review queue: data facts (resource ids, urls, dates), never message text
+        "/api/v1/staff/updates",
+        "/api/v1/staff/updates/{proposal_id}/approve",
+        "/api/v1/staff/updates/{proposal_id}/reject",
     ]
 
     run(sharing.set_sharing("s1", True))

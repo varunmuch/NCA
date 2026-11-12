@@ -5,7 +5,7 @@ email (see app.services.staff_service).
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.services import escalation_service, staff_service
+from app.services import escalation_service, staff_service, update_queue
 
 
 router = APIRouter(prefix="/api/v1/staff")
@@ -38,3 +38,19 @@ async def staff_acknowledge_check_in(notice_id: int, staff_id: str = Staff):
         raise HTTPException(status_code=404, detail="That check-in was not found.")
 
     return result
+
+
+# --- Update review queue: data facts only, never messages ---
+@router.get("/updates")
+async def staff_pending_updates(staff_id: str = Staff):
+    return {"updates": await update_queue.pending()}
+
+
+@router.post("/updates/{proposal_id}/approve")
+async def staff_approve_update(proposal_id: int, staff_id: str = Staff):
+    return await update_queue.review(proposal_id, staff_id, True)
+
+
+@router.post("/updates/{proposal_id}/reject")
+async def staff_reject_update(proposal_id: int, staff_id: str = Staff):
+    return await update_queue.review(proposal_id, staff_id, False)

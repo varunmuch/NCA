@@ -13,7 +13,10 @@ The page shows plain text, so Markdown markers ("**Python**") would also
 appear as literal asterisks. These helpers fix all three in code.
 """
 
+import logging
 import re
+
+logger = logging.getLogger(__name__)
 
 # Three or more snake_case words chained together: a field name, not prose.
 JUNK = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+){2,}\b", re.IGNORECASE)
@@ -58,6 +61,84 @@ def whole_sentences(text: str) -> str:
     cut = max(text.rfind(". "), text.rfind("! "), text.rfind("? "))
 
     return text[: cut + 1].strip() if cut > 0 else text
+
+
+# Scripts the model slips into English text, by Unicode range.
+SCRIPTS = {
+    "cjk": "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff66-\uff9f",
+    "cyrillic": "\u0400-\u052f",
+    "arabic": "\u0600-\u06ff\u0750-\u077f",
+    "hebrew": "\u0590-\u05ff",
+    "indic": "\u0900-\u0dff",
+    "thai": "\u0e00-\u0e7f",
+}
+_SCRIPT_RE = {name: re.compile(f"[{ranges}]") for name, ranges in SCRIPTS.items()}
+_JOINERS = "/\\\\\\-\u2013\u2014\u00b7|"
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?\u3002\uff01\uff1f])(\s+)")
+
+
+def scripts_in(text: str) -> set[str]:
+    """Which of the watched scripts appear in this text."""
+
+    return {name for name, rx in _SCRIPT_RE.items() if rx.search(text or "")}
+
+
+def strip_foreign(text: str, allow: str = "") -> str:
+    """
+    Remove other-script fragments from English text. `allow` is what the
+    student wrote: scripts that appear there are kept. A sentence that is mostly
+    foreign is dropped; otherwise just the foreign tokens go, with any dangling
+    "/" or dash ("service/小时" becomes "service"). Logs a count, never text.
+    """
+
+    text = text or ""
+    bad = scripts_in(text) - scripts_in(allow)
+
+    if not bad:
+        return text
+
+    foreign = re.compile("[" + "".join(SCRIPTS[name] for name in bad) + "]")
+    parts = _SENTENCE_SPLIT.split(text)
+    out: list[str] = []
+    count = 0
+
+    for part in parts:
+        if not foreign.search(part):
+            out.append(part)
+            continue
+
+        count += 1
+        letters = [c for c in part if c.isalpha()]
+
+        if letters and sum(1 for c in letters if foreign.match(c)) / len(letters) > 0.4:
+            out.append("")
+            continue
+
+        fixed = re.sub(f"[{_JOINERS}]?{foreign.pattern}+", "", part)
+        fixed = re.sub(r"[(\[]\s*[)\]]", "", fixed)
+        fixed = re.sub(f"(?<=\\w)[{_JOINERS}](?=[\\s.,;:!?]|$)", "", fixed)
+        out.append(re.sub(r"[ \t]{2,}", " ", fixed).replace(" ,", ",").replace(" .", "."))
+
+    logger.info("Removed %d foreign-script fragment(s) from model text", count)
+    joined = "".join(out)
+    joined = re.sub(r"[ \t]+(\n|$)", r"\1", joined)
+
+    return re.sub(r"[ \t]{2,}", " ", joined).strip()
+
+
+def scrub_foreign(value, allow: str = ""):
+    """strip_foreign on every string in a nested structure."""
+
+    if isinstance(value, str):
+        return strip_foreign(value, allow)
+
+    if isinstance(value, list):
+        return [scrub_foreign(item, allow) for item in value]
+
+    if isinstance(value, dict):
+        return {key: scrub_foreign(item, allow) for key, item in value.items()}
+
+    return value
 
 
 def drop_foreign_sentences(text: str) -> str:

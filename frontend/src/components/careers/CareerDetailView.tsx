@@ -17,6 +17,9 @@ import { ButtonLink } from "@/components/ui/Button";
 import { preparationLabel } from "@/lib/format";
 import type { CareerDetail } from "@/types/cie";
 
+import { CareerRoadmapView } from "@/components/explore/CareerRoadmapView";
+import { FitReasons } from "@/components/explore/FitReasons";
+
 import { CareerCard, FamilyIcon, SaveCareerButton } from "./CareerCard";
 import { CareerFacts } from "./CareerFacts";
 import { SetGoalButton } from "./SetGoalButton";
@@ -94,7 +97,11 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
         </p>
       )}
 
+      {career.fit && <FitReasons fit={career.fit} />}
+
       {career.facts && <CareerFacts facts={career.facts} commonEducation={career.common_education} />}
+
+      <CareerRoadmapView slug={career.slug} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">

@@ -14,6 +14,7 @@ import type { PlanDetail, PlanResource, PlanRevision, PlanStep } from "@/types/c
 import { BrightFuturesCard } from "@/components/college/BrightFuturesCard";
 
 import { CommunityHours } from "./CommunityHours";
+import { CostCompare } from "./CostCompare";
 import { PlanPathway } from "./PlanPathway";
 
 export type TabKey = "month" | "school" | "college" | "certs" | "careers" | "hours";
@@ -26,6 +27,22 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "careers", label: "Careers" },
   { key: "hours", label: "Community hours" },
 ];
+
+const STAGE_WORDS: Record<string, string> = {
+  explore: "try new things",
+  "narrow down": "narrow your choices",
+  prepare: "get ready",
+  "decide and apply": "decide and apply",
+};
+
+/** "Grade 10" + "Narrow down" -> "10th grade: narrow your choices". */
+function stageLabel(grade: number | string, name: string) {
+  const n = Number(grade);
+  const ordinal = n === 9 ? "9th" : n === 10 ? "10th" : n === 11 ? "11th" : n === 12 ? "12th" : `Grade ${grade}`;
+  const words = STAGE_WORDS[name.toLowerCase()] ?? name.toLowerCase();
+
+  return Number.isNaN(n) ? `${ordinal}: ${words}` : `${ordinal} grade: ${words}`;
+}
 
 function dollars(value: number) {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -188,7 +205,7 @@ export function SimplePlan({
                   {saved
                     ? `${done} of ${steps.length} done.`
                     : "Save the plan to check these off as you go."}
-                  {content.stage ? ` Grade ${content.stage.grade}: ${content.stage.name.toLowerCase()}.` : ""}
+                  {content.stage ? ` ${stageLabel(content.stage.grade, content.stage.name)}.` : ""}
                 </p>
               </div>
               <button
@@ -316,6 +333,9 @@ export function SimplePlan({
             </section>
           )}
           {pathway && <PlanPathway pathway={pathway} only={["majors", "colleges"]} bare />}
+          {pathway && pathway.colleges.length > 0 && (
+            <CostCompare options={pathway.colleges.map((college) => ({ id: college.id, name: college.name }))} />
+          )}
           {pathway?.bright_futures && <BrightFuturesCard data={pathway.bright_futures} />}
           {(content.after_high_school ?? []).length > 0 && (
             <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6 sm:p-7">

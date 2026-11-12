@@ -128,7 +128,12 @@ body {
   min-height: 100%;
   background: var(--color-canvas);
   color: var(--color-ink);
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: normal;
+  font-kerning: normal;
+  letter-spacing: normal;
+  /* Precise glyph spacing: whole-pixel hinting made spaces collapse at small desktop sizes. */
+  text-rendering: geometricPrecision;
+  word-spacing: 0.04em;
 }
 
 h1,
@@ -160,7 +165,8 @@ select {
 }
 
 .font-display {
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
+  word-spacing: normal;
 }
 
 /* Friendly cards: rounded, soft floating shadow, no outline. */

@@ -280,16 +280,16 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
         )}
       </div>
 
-      <header className="on-navy sticker relative overflow-hidden rounded-[var(--radius-hero)] bg-navy p-6 text-white sm:p-8">
+      <header className="border-b border-line pb-5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={saved ? "accent" : "sun"}>{saved ? "Saved" : "Draft"}</Badge>
           <Badge>Version {plan.version}</Badge>
-          <span className="text-sm text-white/95">Created {formatDate(plan.created_at)}</span>
+          <span className="text-sm text-ink-muted">Created {formatDate(plan.created_at)}</span>
         </div>
-        <h1 className="font-display mt-3 text-[2rem] font-semibold leading-tight text-white sm:text-[2.5rem]">{plan.title}</h1>
-        <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-white/95">{content.career_direction}</p>
+        <h1 title={plan.title} className="font-display mt-2 line-clamp-2 max-w-3xl text-2xl font-semibold leading-tight text-ink sm:text-[1.75rem]">{plan.title}</h1>
+        <p className="mt-2 line-clamp-3 max-w-3xl leading-relaxed text-ink-muted">{content.career_direction}</p>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {!saved && (
             <Button onClick={savePlan} loading={busy === "save"} icon={<Save aria-hidden className="size-4" />}>
               Save plan

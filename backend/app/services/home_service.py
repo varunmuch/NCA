@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
 from app.db.models import CareerPlan, Message, ProgressTask, SavedCareer
-from app.services import student_record
+from app.services import next_step_service, student_record
 from app.services import career_catalog, field_quiz
 from app.services.conversation_service import list_conversations
 from app.services.document_service import list_documents
@@ -185,101 +185,6 @@ async def _journey(student_id: str) -> dict:
     }
 
 
-def _next_step(
-    profile: dict,
-    conversations: list[dict],
-    pending_facts: int,
-    plan: dict | None,
-    journey: dict,
-    roadmaps: list[dict],
-    saved_slugs: list[str],
-    record: dict | None = None,
-) -> dict:
-    if not profile.get("onboarding_completed"):
-        return {
-            "kind": "onboarding",
-            "title": "Tell us a little about you",
-            "description": "Five quick questions so your counselor can personalize everything. You can skip any of them.",
-            "cta": "Get started",
-            "href": "/welcome",
-        }
-
-    record = record or {}
-    missing = {item["key"]: item for item in record.get("missing") or []}
-
-    # Profile first: grades and resume decide the advice, so they come before anything else.
-    if "transcript" in missing:
-        return {
-            "kind": "transcript",
-            "title": "Upload your transcript",
-            "description": "Your grades decide which majors, colleges and scholarships are realistic for you. A photo or PDF of your unofficial transcript works.",
-            "cta": "Add my transcript",
-            "href": "/profile#documents",
-        }
-
-    if "resume" in missing:
-        return {
-            "kind": "resume",
-            "title": "Add your resume, with everything you've done",
-            "description": "Clubs, sports, jobs, babysitting, volunteering with hours, projects, awards. It all counts, and it all shapes your advice.",
-            "cta": "Add my resume",
-            "href": "/profile#documents",
-        }
-
-    if not profile.get("interest_scores") or not record.get("major_minor"):
-        return {
-            "kind": "quiz",
-            "title": "Take the interest quiz to find your major and minor",
-            "description": "About 8 minutes. You'll get your interest type and a major and minor picked from your grades, resume and answers.",
-            "cta": "Start the quiz",
-            "href": "/discover",
-        }
-
-    if plan is None:
-        return {
-            "kind": "plan",
-            "title": "Build My Path",
-            "description": "Your major and minor, the classes to take next, colleges to aim for with scholarships, and three steps for this month.",
-            "cta": "Build My Path",
-            "href": "/plan",
-        }
-
-    if journey["next_task"] and plan["status"] == "saved":
-        return {
-            "kind": "task",
-            "title": journey["next_task"]["title"],
-            "description": "Your next step from your career plan. Check it off in the plan when it's done.",
-            "cta": "Open my plan",
-            "href": f"/plan/{plan['id']}",
-        }
-
-    if plan["status"] != "saved":
-        return {
-            "kind": "save_plan",
-            "title": "Save your career plan",
-            "description": "Saving turns your milestones into steps you can check off.",
-            "cta": "Open my plan",
-            "href": f"/plan/{plan['id']}",
-        }
-
-    if pending_facts:
-        return {
-            "kind": "review_facts",
-            "title": f"Check {pending_facts} thing{'s' if pending_facts != 1 else ''} your counselor noticed",
-            "description": "Confirm what's right so future advice fits you better.",
-            "cta": "Review",
-            "href": "/profile#memory",
-        }
-
-    return {
-        "kind": "explore",
-        "title": "Discover something new",
-        "description": "Browse careers and save the ones that spark your curiosity.",
-        "cta": "Explore careers",
-        "href": "/explore",
-    }
-
-
 async def _documents(student_id: str) -> dict:
     """The newest resume and transcript, so Home can show what's on file."""
 
@@ -439,6 +344,7 @@ async def home_summary(student_id: str) -> dict:
     roadmaps = await list_roadmaps(student_id)
 
     pending = len([fact for fact in facts if fact["status"] == "suggested"])
+    steps = await next_step_service.next_steps(student_id, profile=profile, record=record, plan=plan, pending=pending)
 
     latest_conversation = next(
         (item for item in conversations if not item["is_legacy"]),
@@ -462,9 +368,9 @@ async def home_summary(student_id: str) -> dict:
         "name": display_name(profile),
         "grade_level": profile.get("grade_level", ""),
         "onboarding_completed": bool(profile.get("onboarding_completed")),
-        "next_step": _next_step(
-            profile, conversations, pending, plan, journey, roadmaps, await _saved_slugs(student_id), record
-        ),
+        # One engine for Home, the Next Step API and the counselor.
+        "next_step": steps["primary"],
+        "next_step_alternatives": steps["alternatives"],
         "record": _record_summary(record),
         "journey": await _journey_map(student_id, profile, record, plan),
         "roadmaps": roadmaps,

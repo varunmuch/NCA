@@ -11,7 +11,7 @@ import pytest
 os.environ.setdefault("CIE_MEMORY", "0")
 os.environ.setdefault("CIE_EMBEDDER", "hash")
 
-from app.services import career_catalog, field_quiz
+from app.services import career_catalog, field_quiz, next_step_service
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +21,16 @@ def empty_added_store(tmp_path, monkeypatch):
     career_catalog.reload_catalog()
     yield
     career_catalog.reload_catalog()
+
+
+@pytest.fixture(autouse=True)
+def no_counselor_next_step(monkeypatch):
+    """Counselor tests don't read the database for the next step unless they set it."""
+
+    async def none(student_id):
+        return None
+
+    monkeypatch.setattr(next_step_service, "counselor_step", none)
 
 
 @pytest.fixture(scope="session")

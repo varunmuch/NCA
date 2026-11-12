@@ -1,0 +1,157 @@
+[
+  {
+    "id": "fafsa-2027-28-open",
+    "title": "File the 2027-28 FAFSA",
+    "date": "2026-09-23",
+    "rule": "Open now; file as early as you can in senior year",
+    "grades": [
+      12
+    ],
+    "source": "U.S. Department of Education, Federal Student Aid (FSA Partners electronic announcement APP-26-10, Sept. 23, 2026 update)",
+    "url": "https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2026-07-21/2027-28-fafsa-beta-testing-plan-updated-sept-23-2026",
+    "as_of": "2026-11-12",
+    "quote": "The Department is pleased to announce that the 2027–28 FAFSA form is now live to the general public."
+  },
+  {
+    "id": "bright-futures-apply",
+    "title": "Apply for Bright Futures before you graduate",
+    "date": null,
+    "rule": "Apply by high school graduation; midyear graduates by December 31 of their graduation year",
+    "grades": [
+      12
+    ],
+    "source": "Florida Statutes s. 1009.531(1)(f), Florida Senate",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2025/1009.531",
+    "as_of": "2026-11-12",
+    "quote": "Apply for a scholarship from the program by high school graduation."
+  },
+  {
+    "id": "sat-2027-03-06",
+    "title": "Register for the March 6 SAT",
+    "date": "2027-03-06",
+    "rule": "Register by 2027-02-19; changes/late registration by 2027-02-23",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "College Board, SAT Suite",
+    "url": "https://satsuite.collegeboard.org/sat/dates-deadlines",
+    "as_of": "2026-11-12",
+    "quote": "March 6, 2027 | Feb. 19, 2027 | Feb. 23, 2027"
+  },
+  {
+    "id": "sat-2027-05-01",
+    "title": "Register for the May 1 SAT",
+    "date": "2027-05-01",
+    "rule": "Register by 2027-04-16; changes/late registration by 2027-04-20",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "College Board, SAT Suite",
+    "url": "https://satsuite.collegeboard.org/sat/dates-deadlines",
+    "as_of": "2026-11-12",
+    "quote": "May 1, 2027 | Apr. 16, 2027 | April 20, 2027"
+  },
+  {
+    "id": "sat-2027-06-05",
+    "title": "Register for the June 5 SAT",
+    "date": "2027-06-05",
+    "rule": "Register by 2027-05-21; changes/late registration by 2027-05-25",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "College Board, SAT Suite",
+    "url": "https://satsuite.collegeboard.org/sat/dates-deadlines",
+    "as_of": "2026-11-12",
+    "quote": "June 5, 2027 | May 21, 2027 | May 25, 2027"
+  },
+  {
+    "id": "act-2027-02-27",
+    "title": "Register for the February 27 ACT",
+    "date": "2027-02-27",
+    "rule": "Register by January 22 (year inferred 2027)",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "ACT",
+    "url": "https://www.act.org/content/act/en/products-and-services/the-act/registration/test-dates.html",
+    "as_of": "2026-11-12",
+    "quote": "February 27, 2027 ... January 22"
+  },
+  {
+    "id": "act-2027-04-10",
+    "title": "Register for the April 10 ACT",
+    "date": "2027-04-10",
+    "rule": "Register by March 5 (year inferred 2027)",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "ACT",
+    "url": "https://www.act.org/content/act/en/products-and-services/the-act/registration/test-dates.html",
+    "as_of": "2026-11-12",
+    "quote": "April 10, 2027 ... March 5"
+  },
+  {
+    "id": "act-2027-06-12",
+    "title": "Register for the June 12 ACT",
+    "date": "2027-06-12",
+    "rule": "Register by May 7 (year inferred 2027)",
+    "grades": [
+      11,
+      12
+    ],
+    "source": "ACT",
+    "url": "https://www.act.org/content/act/en/products-and-services/the-act/registration/test-dates.html",
+    "as_of": "2026-11-12",
+    "quote": "June 12, 2027 ... May 7"
+  },
+  {
+    "id": "in-school-spring-2027",
+    "title": "Take the PSAT 10 or SAT School Day at school",
+    "date": null,
+    "rule": "Spring 2027 in-school window March 1 to April 30, 2027; your school registers you",
+    "grades": [
+      9,
+      10,
+      11
+    ],
+    "source": "College Board, SAT Suite",
+    "url": "https://satsuite.collegeboard.org/sat/dates-deadlines",
+    "as_of": "2026-11-12",
+    "quote": "Spring 2027 (SAT School Day, PSAT 10, PSAT 8/9): March 1–April 30, 2027"
+  },
+  {
+    "id": "ap-exams-2027",
+    "title": "Take your AP Exams in May",
+    "date": null,
+    "rule": "2027-05-03 to 2027-05-07 and 2027-05-10 to 2027-05-14",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "source": "College Board, AP Students",
+    "url": "https://apstudents.collegeboard.org/exam-dates",
+    "as_of": "2026-11-12",
+    "quote": "The 2027 AP Exams will be administered in schools over two weeks in May: May 3–7 and May 10–14."
+  },
+  {
+    "id": "ucf-fall-2027",
+    "title": "Send UCF Early Action materials by November 15",
+    "date": "2026-11-15",
+    "rule": "Early Action materials by Nov 15 (Summer/Fall 2027); general freshman Fall deadline May 1",
+    "grades": [
+      12
+    ],
+    "source": "University of Central Florida, Undergraduate Admissions",
+    "url": "https://www.ucf.edu/admissions/undergraduate/",
+    "as_of": "2026-11-12",
+    "quote": "The Early Action material submission deadline for Summer and Fall 2027 is November 15.",
+    "college_id": "132903"
+  }
+]

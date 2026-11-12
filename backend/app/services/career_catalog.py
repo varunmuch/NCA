@@ -401,6 +401,8 @@ INTEREST_SYNONYMS = {
     "people": "Social",
     "teaching": "Social",
     "volunteering": "Social",
+    "volunteer": "Social",
+    "volunteers": "Social",
     "kids": "Social",
     "leading": "Enterprising",
     "leadership": "Enterprising",
@@ -642,7 +644,7 @@ def match_careers(
         if quiz:
             fit = sum(
                 weight * quiz.get(kind, 0)
-                for weight, kind in zip((3, 2, 1), career["interests"][:3])
+                for weight, kind in zip((3, 2, 1), career["interests"][:3], strict=False)
             ) / 6
 
             if fit >= 50:

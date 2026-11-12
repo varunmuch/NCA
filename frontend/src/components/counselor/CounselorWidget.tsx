@@ -279,7 +279,7 @@ export function CounselorWidget() {
       {open && (
         <section
           aria-label="Chat with your counselor"
-          className="fixed inset-x-0 bottom-0 top-14 z-50 flex flex-col overflow-hidden border-2 border-black/5 bg-white sm:shadow-[var(--shadow-raised)] animate-[var(--animate-fade-up)] sm:inset-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[min(620px,calc(100dvh-8rem))] sm:w-[400px] sm:rounded-[1.5rem] lg:right-8"
+          className="fixed inset-x-0 bottom-0 top-14 z-50 flex flex-col overflow-hidden border-2 border-black/5 bg-white sm:shadow-[var(--shadow-raised)] animate-[var(--animate-fade-up)] sm:inset-auto sm:bottom-20 sm:right-4 sm:top-auto sm:h-[min(620px,calc(100dvh-8rem))] sm:w-[400px] sm:rounded-[1.5rem] "
         >
           <header className="relative flex items-center gap-3 border-b border-line bg-white px-4 py-3 text-ink">
             <span className="flex size-10 -rotate-6 items-center justify-center rounded-xl border-2 border-black/5 bg-sunny">
@@ -425,13 +425,13 @@ export function CounselorWidget() {
         aria-expanded={open}
         aria-label={open ? "Close the counselor" : "Chat with your counselor"}
         title={open ? "Close" : "Chat with your counselor"}
-        className={`press fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-16 items-center justify-center rounded-full border-[3px] border-black/5 bg-sunny shadow-[var(--shadow-raised)] lg:bottom-8 lg:right-8 max-sm:hidden`}
+        className={`press fixed bottom-4 right-4 z-50 flex size-12 items-center justify-center rounded-full border-2 border-black/5 bg-sunny shadow-[var(--shadow-raised)] max-sm:hidden`}
       >
         {open ? (
           <X aria-hidden className="size-6 text-ink" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/brand/neocity-knight-mark.png" alt="" className="relative size-11 object-contain" />
+          <img src="/brand/neocity-knight-mark.png" alt="" className="relative size-8 object-contain" />
         )}
       </button>
     </div>

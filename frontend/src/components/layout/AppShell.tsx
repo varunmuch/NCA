@@ -402,7 +402,7 @@ function Shell({ children }: { children: ReactNode }) {
           className={
             immersive
               ? ""
-              : "mx-auto w-full max-w-[1200px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10"
+              : "mx-auto w-full max-w-[1200px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-10 lg:pb-24 lg:pt-10"
           }
         >
           {!immersive && <VerifyEmailBanner />}

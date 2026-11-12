@@ -521,7 +521,7 @@ async def _generate_content(
 
     corpus = grounding_corpus(context, query) + "\n" + "\n".join(f"{item['title']}: {item['description']}" for item in opportunities)
     _progress("Checking every figure against official sources")
-    content = _clean_content(raw, grade_level, corpus)
+    content = _clean_content(text_clean.scrub_foreign(raw), grade_level, corpus)
     _attach_opportunities(content, opportunities)
 
     focus = _focus_career(content, career_goal)
@@ -711,7 +711,7 @@ async def _build_pathway(
         temperature=0.3,
     )
 
-    pathway = pathways.attach(raw, found, clean)
+    pathway = pathways.attach(text_clean.scrub_foreign(raw), found, clean)
     pathway = fit_pathway(pathway, context["record"])
 
     if revision:

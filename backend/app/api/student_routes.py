@@ -44,7 +44,7 @@ from app.models.progress import (
 from app.services import account_service
 from app.services.rate_limit import limited
 from app.services import memory_manage
-from app.services import career_catalog
+from app.services import career_catalog, career_fit_service, college_cost_service
 from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, service_hours, student_record
 from app.services import conversation_service as conversations
 from app.services import document_service as documents
@@ -54,6 +54,7 @@ from app.services import roadmap_service as roadmaps
 from app.services import document_review, pathways, staff_service, text_clean
 from app.services.context_service import build_context, context_block
 from app.services.counselor_service import run_turn, run_turn_stream, summarize_if_needed
+from app.services import glossary_service, next_step_service
 from app.services.home_service import home_summary
 from app.services.plan_pdf import render_plan_pdf
 from app.services.student_service import (
@@ -73,6 +74,7 @@ logger = logging.getLogger("cie.routes")
 router = APIRouter(prefix="/api/v1")
 
 Student = Depends(current_student_id)
+FileParam = File(...)  # one shared default, so the upload route has no call in its signature
 
 
 # ------------------------------------------------------------------ profile
@@ -307,7 +309,7 @@ async def quiz_majors(payload: AcademicAnswers, student_id: str = Student):
     try:
         await major_agent.recommend(student_id)
     except LLMError:
-        raise HTTPException(status_code=503, detail="Your counselor is taking a short break. Your quiz is saved; try the majors again in a few minutes.")
+        raise HTTPException(status_code=503, detail="Your counselor is taking a short break. Your quiz is saved; try the majors again in a few minutes.") from None
 
     # A plan built before these suggestions gets updated to match them.
     if await agent._has_plan(student_id):
@@ -330,6 +332,48 @@ async def submit_interest_quiz(payload: QuizAnswers, student_id: str = Student):
     )
 
     return await _quiz_result(student_id, profile)
+
+
+@router.get("/glossary")
+async def get_glossary(term: str = "", student_id: str = Student):
+    """Sourced plain-language definitions for the 'what does this mean?' hint. Only entries with a source are returned."""
+
+    if term.strip():
+        found = glossary_service.lookup(term)
+
+        if found is None:
+            raise HTTPException(status_code=404, detail="I don't have that one yet.")
+
+        return found
+
+    return {"terms": [glossary_service.hint(entry) | {"aliases": entry.get("aliases") or []} for entry in glossary_service.load()]}
+
+
+@router.get("/me/next-step")
+async def get_next_step(student_id: str = Student):
+    return await next_step_service.next_steps(student_id)
+
+
+async def _act_on_step(student_id: str, step_id: str, kind: str) -> dict:
+    try:
+        return await next_step_service.act(student_id, step_id, kind)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="That step isn't on your list.") from None
+
+
+@router.post("/me/next-step/{step_id}/done")
+async def next_step_done(step_id: str, student_id: str = Student):
+    return await _act_on_step(student_id, step_id, "done")
+
+
+@router.post("/me/next-step/{step_id}/snooze")
+async def next_step_snooze(step_id: str, student_id: str = Student):
+    return await _act_on_step(student_id, step_id, "snoozed")
+
+
+@router.post("/me/next-step/{step_id}/dismiss")
+async def next_step_dismiss(step_id: str, student_id: str = Student):
+    return await _act_on_step(student_id, step_id, "dismissed")
 
 
 @router.get("/me/home")
@@ -590,7 +634,7 @@ async def retry_counselor_message(
             retry=True,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     background.add_task(summarize_if_needed, conversation_id)
     return result
@@ -634,7 +678,7 @@ async def get_documents(student_id: str = Student):
 @router.post("/me/documents", dependencies=[limited("upload")])
 async def upload_document(
     background: BackgroundTasks,
-    file: UploadFile = File(...),
+    file: UploadFile = FileParam,
     doc_type: str = Form(...),
     student_id: str = Student,
 ):
@@ -650,7 +694,7 @@ async def review_document(document_id: int, refresh: bool = False, student_id: s
     try:
         return await document_review.review_document(student_id, document_id, refresh=refresh)
     except LLMError:
-        raise HTTPException(status_code=503, detail="Suggestions couldn't be made just now. Please try again.")
+        raise HTTPException(status_code=503, detail="Suggestions couldn't be made just now. Please try again.") from None
 
 
 @router.get("/me/documents/{document_id}")
@@ -677,7 +721,7 @@ async def get_document_file(
     record = await documents.get_owned_document(student_id, document_id)
     path = Path(record.file_path)
 
-    if not path.exists():
+    if not await asyncio.to_thread(path.exists):
         raise HTTPException(status_code=404, detail="The file is missing from storage.")
 
     return FileResponse(
@@ -788,7 +832,10 @@ async def careers_for_me(student_id: str = Student):
     matches = career_catalog.match_careers(enriched, limit=9)
 
     return {
-        "careers": [{**career, "saved": career["slug"] in saved} for career in matches],
+        "careers": [
+            {**career, "saved": career["slug"] in saved}
+            for career in career_fit_service.for_matches(matches, await career_fit_service.evidence_for(student_id))
+        ],
         "has_signals": bool(matches),
     }
 
@@ -828,6 +875,7 @@ async def career_detail(slug: str, student_id: str = Student):
         "saved": slug in await _saved_slugs(student_id),
         "source": career_catalog.load_catalog()["source"],
         "facts": career_catalog.career_facts(slug),
+        "fit": career_fit_service.reasons_for(career, await career_fit_service.evidence_for(student_id)),
     }
 
 
@@ -945,7 +993,7 @@ async def career_insights(slug: str, student_id: str = Student):
         raise HTTPException(
             status_code=503,
             detail="The counselor couldn't put this together right now. Please try again.",
-        )
+        ) from None
 
     return {
         "day_to_day": text_clean.clean_paragraph(insights.get("day_to_day", "")),
@@ -969,12 +1017,28 @@ async def create_career_roadmap(slug: str, student_id: str = Student):
         raise HTTPException(
             status_code=503,
             detail=BUSY_MESSAGE if isinstance(exc, LLMBusy) else "Your roadmap couldn't be created just now. Please try again in a moment.",
-        )
+        ) from exc
 
 
 @router.post("/careers/{slug}/roadmap/track")
 async def track_career_roadmap(slug: str, student_id: str = Student):
     return await roadmaps.track_roadmap(student_id, slug)
+
+
+# --- Living roadmap: progress and refresh (student-scoped) ---
+@router.post("/careers/{slug}/roadmap/steps/{key}/done")
+async def roadmap_step_done(slug: str, key: str, student_id: str = Student):
+    return await roadmaps.set_step_done(student_id, slug, key, True)
+
+
+@router.post("/careers/{slug}/roadmap/steps/{key}/undo")
+async def roadmap_step_undo(slug: str, key: str, student_id: str = Student):
+    return await roadmaps.set_step_done(student_id, slug, key, False)
+
+
+@router.post("/careers/{slug}/roadmap/refresh")
+async def refresh_career_roadmap(slug: str, student_id: str = Student):
+    return await roadmaps.refresh_roadmap(student_id, slug)
 
 
 @router.get("/me/saved-careers")
@@ -1000,7 +1064,7 @@ async def save_career(slug: str, student_id: str = Student):
             db.add(SavedCareer(student_id=student_id, career_slug=slug))
             await db.commit()
 
-    return {"slug": slug, "saved": True}
+    return {"slug": slug, "saved": True, "next_action": career_fit_service.next_action(career_catalog.get_career(slug))}
 
 
 @router.delete("/me/saved-careers/{slug}")
@@ -1015,6 +1079,18 @@ async def unsave_career(slug: str, student_id: str = Student):
         await db.commit()
 
     return {"slug": slug, "saved": False}
+
+
+# ------------------------------------------------------- college cost compare
+
+
+@router.get("/me/colleges/compare")
+async def colleges_compare(ids: str, student_id: str = Student):
+    """Yearly cost, scholarships that may fit and deadlines for up to three colleges."""
+
+    profile = await get_profile_dict(student_id)
+    record = await student_record.build_record(student_id, profile)
+    return college_cost_service.compare(ids.split(","), record)
 
 
 # -------------------------------------------------------------------- plans
@@ -1052,7 +1128,7 @@ async def create_plan(payload: PlanGenerate, student_id: str = Student):
             instruction=payload.instruction,
         )
     except LLMError as exc:
-        raise _plan_error(exc)
+        raise _plan_error(exc) from exc
 
 
 @router.post("/me/plans/stream", dependencies=[limited("plan")])
@@ -1129,7 +1205,7 @@ async def revise_plan(plan_id: str, payload: PlanRevise, student_id: str = Stude
             career_goal=payload.career_goal,
         )
     except LLMError as exc:
-        raise _plan_error(exc)
+        raise _plan_error(exc) from exc
 
 
 @router.post("/me/plans/{plan_id}/save")

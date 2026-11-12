@@ -71,6 +71,8 @@ export type ModuleType =
 export type MessageMetadata = {
   follow_up_question?: string;
   quick_replies?: string[];
+  stuck?: boolean;
+  glossary?: { term: string; definition: string; source: string; url: string }[];
   career_suggestions?: CareerSuggestion[];
   suggested_actions?: CounselorAction[];
   proposed_facts?: StudentFact[];
@@ -181,6 +183,7 @@ export type CareerSummary = {
   match_parts?: Partial<Record<"interests" | "setting" | "subjects" | "training", number>>;
   match_hint?: { field: string; text: string } | null;
   reason?: string;
+  fit?: CareerFit;
 };
 
 export type CatalogSource = {
@@ -289,6 +292,10 @@ export type CareerRoadmap = {
   roadmap: CareerRoadmapContent | null;
   generated_at: string | null;
   timeline_id: number | null;
+  path?: RoadmapHorizon[];
+  you_are_here?: string | null;
+  updates?: RoadmapUpdate[];
+  cost_notes?: string[];
 };
 
 export type DocumentStatus = "processing" | "processed" | "failed";
@@ -491,13 +498,94 @@ export type ProgressTimeline = {
   tasks: ProgressTask[];
 };
 
+export type SourceRef = { name: string; url: string; as_of: string };
+
 export type NextStep = {
+  id: string;
   kind: string;
   title: string;
-  description: string;
-  cta: string;
+  why: string;
+  how: string[];
+  minutes: number;
+  done_when: string;
   href: string;
+  cta: string;
+  due_date: string | null;
+  source: SourceRef | null;
+  description: string;
 };
+
+export type NextStepResponse = { primary: NextStep | null; alternatives: NextStep[] };
+
+export type FitReason = { text: string; source: string; evidence: string; kind: string };
+
+export type CareerFit = {
+  reasons: FitReason[];
+  check_this: string;
+  little_to_go_on: boolean;
+  message: string;
+  suggest: string;
+};
+
+export type SavedNextAction = {
+  kind: string;
+  title: string;
+  why: string;
+  link: string;
+  source: string | null;
+  minutes: number;
+};
+
+export type GlossaryTerm = { term: string; definition: string; source: string; url: string; aliases?: string[] };
+
+export type CostFigure = {
+  kind: string;
+  estimate: number | null;
+  low: number | null;
+  high: number | null;
+  source: string;
+  url: string;
+  as_of: string;
+  note: string;
+  missing: boolean;
+  calculator_url: string | null;
+};
+
+export type CollegeCostCompare = {
+  id: string;
+  name: string;
+  yearly_cost: CostFigure;
+  scholarships: {
+    may_qualify: { name: string; for: string; wording: string }[];
+    how: string;
+    page: string;
+    source: string;
+    as_of: string;
+    bright_futures: unknown;
+    amounts: unknown;
+    missing: boolean;
+  };
+  cost_after_scholarships: { estimate?: number | null; low?: number | null; high?: number | null; note?: string; missing?: boolean } | null;
+  deadlines: { items: { title: string; date: string; source: string; url: string; as_of: string }[]; missing: boolean };
+  what_would_change: string[] | string | null;
+};
+
+export type CostCompareResponse = { colleges: CollegeCostCompare[]; unknown_ids: string[]; max: number };
+
+export type RoadmapDate = { title: string; date: string; source: string; url: string; as_of: string };
+
+export type RoadmapStep = NextStep & { key: string; done: boolean };
+
+export type RoadmapHorizon = {
+  key: string;
+  horizon: string;
+  goal: string;
+  current: boolean;
+  dates: RoadmapDate[];
+  steps: RoadmapStep[];
+};
+
+export type RoadmapUpdate = { kind: string; id: string; title: string; what: string };
 
 export type HomeDocument = {
   id: number;
@@ -511,6 +599,7 @@ export type HomeSummary = {
   grade_level: string;
   onboarding_completed: boolean;
   next_step: NextStep;
+  next_step_alternatives?: NextStep[];
   latest_conversation: ConversationSummary | null;
   careers: CareerSummary[];
   documents: Record<"resume" | "transcript", HomeDocument | null>;

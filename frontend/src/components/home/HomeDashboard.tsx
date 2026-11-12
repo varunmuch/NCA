@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { timeAgo } from "@/lib/format";
 import type { HomeSummary } from "@/types/cie";
 
+import { NextStepCard } from "./NextStepCard";
 import { AgentActivity } from "./AgentActivity";
 import { ProgressStepper } from "./ProgressStepper";
 
@@ -17,31 +18,6 @@ function greeting() {
   }
 
   return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-/** The one thing to do next, chosen by the backend from the student's records. */
-function NextStep({ home }: { home: HomeSummary }) {
-  const step = home.next_step;
-
-  return (
-    <section
-      aria-labelledby="next-step-title"
-      className="relative overflow-hidden rounded-[var(--radius-card)] bg-primary p-6 text-white sm:p-7"
-    >
-      <p className="relative text-sm font-semibold text-white/95">Your next step</p>
-      <h2 id="next-step-title" className="relative mt-1 text-xl font-semibold leading-snug sm:text-2xl">
-        {step.title}
-      </h2>
-      <p className="relative mt-2 max-w-xl leading-relaxed text-white/95">{step.description}</p>
-      <Link
-        href={step.href}
-        className="press relative mt-5 inline-flex h-11 items-center gap-2 rounded-full border-2 border-black/5 bg-sunny px-5 text-[15px] font-semibold text-ink shadow-[var(--shadow-raised)]"
-      >
-        <ArrowRight aria-hidden className="size-4" />
-        {step.cta}
-      </Link>
-    </section>
-  );
 }
 
 function Greeting({ home }: { home: HomeSummary }) {
@@ -72,7 +48,7 @@ function ContinueList({ home }: { home: HomeSummary }) {
   }
 
   for (const career of home.careers.filter((item) => item.saved).slice(0, 3)) {
-    rows.push({ key: `career-${career.slug}`, label: "Saved career", title: career.title, href: `/explore/${career.slug}`, tone: "text-pink" });
+    rows.push({ key: `career-${career.slug}`, label: "Saved career", title: career.title, href: `/explore/${career.slug}`, tone: "text-primary" });
   }
 
   if (rows.length === 0) {
@@ -104,7 +80,7 @@ export function HomeDashboard({ home }: { home: HomeSummary }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Greeting home={home} />
-      <NextStep home={home} />
+      <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
       <ProgressStepper home={home} />
       <AgentActivity />
       <ContinueList home={home} />
