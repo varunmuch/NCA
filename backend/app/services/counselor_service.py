@@ -945,7 +945,7 @@ async def run_turn_stream(
         try:
             await inner.aclose()
         except BaseException:  # noqa: BLE001 - closing must not hide the stop
-            pass
+            logger.debug("Stopped turn: generator close raised")
 
         # Saved by its own task: a cancelled request can't cancel the save halfway.
         task = asyncio.ensure_future(_save_stopped_care_help(student_id, state))
@@ -954,8 +954,8 @@ async def run_turn_stream(
 
         try:
             await asyncio.shield(task)
-        except BaseException:  # noqa: BLE001
-            pass
+        except BaseException:  # noqa: BLE001 - the save runs on; the stop still propagates
+            logger.debug("Stopped turn: waiting for the care-help save was interrupted")
 
         raise
 
