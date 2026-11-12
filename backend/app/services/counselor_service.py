@@ -726,7 +726,7 @@ OPEN_PAGES = {
     "retake_quiz": ("/discover?retake=1", "the interest quiz, ready to start again"),
     "quiz": ("/discover", "the interest quiz"),
     "profile": ("/profile", "your profile"),
-    "documents": ("/profile#documents", "your documents"),
+    "documents": ("/profile?tab=documents", "your documents"),
     "plan": ("/plan", "My Path"),
     "colleges": ("/plan", "My Path (Major, colleges & scholarships)"),
     "community_hours": ("/plan", "your community hours"),
@@ -1658,6 +1658,10 @@ async def run_turn(
     raise LLMError("The counselor turn ended without a reply.")
 
 
+class CareReplyKept(ValueError):
+    """Regenerate was asked for on a care reply, which stays as it is."""
+
+
 async def drop_last_reply(student_id: str, conversation_id: str) -> None:
     """
     Regenerate step 1: remove the newest assistant reply (and its memory) so run_turn_stream(retry=True)
@@ -1666,12 +1670,18 @@ async def drop_last_reply(student_id: str, conversation_id: str) -> None:
     """
 
     await get_owned_conversation(student_id, conversation_id)
-    recent = await get_messages(conversation_id, limit=1)
+    recent = await get_messages(conversation_id, limit=2)
 
     if not recent or recent[-1].role != "assistant":
         raise ValueError("There is no reply to redo.")
 
     reply = recent[-1]
+    asked = recent[-2].content if len(recent) > 1 and recent[-2].role == "user" else ""
+
+    # Care help is never swapped out: a redo could lose the check-in sentence the first reply carried.
+    if (reply.metadata_json or {}).get("care_help") or safety.CHECK_IN_SENTENCE in (reply.content or "") or safety.needs_care(asked):
+        raise CareReplyKept("A reply with care help can't be redone.")
+
     await memory_service.drop_reply(student_id, conversation_id, reply.id)
     await remove_message(student_id, conversation_id, reply.id)
 

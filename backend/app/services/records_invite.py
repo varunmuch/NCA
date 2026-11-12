@@ -5,7 +5,7 @@ Built from the student's own record only, never from model text. It never shows 
 undecided student (discovery comes first), and the chat caller never builds it on a care turn.
 """
 
-HREF = "/profile#documents"
+HREF = "/profile?tab=documents"
 KINDS = ("transcript", "resume")
 
 

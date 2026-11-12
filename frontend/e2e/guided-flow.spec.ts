@@ -181,14 +181,14 @@ test("7. My Path shows one records invite that links to the upload page", async 
   const invite = page.getByTestId("records-invite");
   await expect(invite).toHaveCount(1);
   await expect(invite).toContainText("so suggestions fit you");
-  await expect(invite.getByRole("link")).toHaveAttribute("href", "/profile#documents");
+  await expect(invite.getByRole("link")).toHaveAttribute("href", "/profile?tab=documents");
 });
 
 test("7. A chat reply can carry one records invite card", async ({ page }) => {
   await page.route("**/api/cie/me/counselor/messages/stream", async (route) => {
     const user = { id: 1, role: "user", content: "hi", metadata: {}, created_at: null };
     const metadata = {
-      records_invite: { missing: ["transcript", "resume"], href: "/profile#documents" },
+      records_invite: { missing: ["transcript", "resume"], href: "/profile?tab=documents" },
       career_suggestions: [],
     };
     const assistant = { id: 2, role: "assistant", content: "Good start.", metadata, created_at: null };
@@ -210,7 +210,7 @@ test("7. A chat reply can carry one records invite card", async ({ page }) => {
   const invite = page.getByTestId("records-invite");
   await expect(invite).toHaveCount(1);
   await expect(invite).toContainText("Add your transcript and resume so suggestions fit you");
-  await expect(invite.getByRole("link")).toHaveAttribute("href", "/profile#documents");
+  await expect(invite.getByRole("link")).toHaveAttribute("href", "/profile?tab=documents");
   expect((await invite.getByRole("link").boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 

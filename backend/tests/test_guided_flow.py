@@ -190,7 +190,7 @@ def meta(events):
 def test_invite_on_first_eligible_turn_then_not_again_and_never_in_the_reply(monkeypatch):
     t = invite_turns(monkeypatch)
     first = t.stream("tell me about the day to day")
-    assert meta(first)["records_invite"] == {"kind": "records_invite", "missing": ["transcript", "resume"], "href": "/profile#documents"}
+    assert meta(first)["records_invite"] == {"kind": "records_invite", "missing": ["transcript", "resume"], "href": "/profile?tab=documents"}
     assert len(meta(first)["quick_replies"]) <= 3
     assert "transcript" not in "".join(e.get("text", "") for e in first if e["event"] == "delta").lower()
     second = t.stream("and what about pay")
@@ -349,3 +349,56 @@ def test_goal_and_invite_turn_log_no_text(monkeypatch, caplog):
     logged = caplog.text
     assert "Zorblat" not in logged and "zq-private-message" not in logged and "student-id-123" not in logged
     del store
+
+
+# ---- review fixes
+
+
+def test_clearing_the_goal_sets_status_back_to_exploring(monkeypatch):
+    """Undo on a confirm card sends an empty goal: the student is undecided again, not 'have_goal' with no goal."""
+    store = Store(monkeypatch, {**DONE, "career_status": "have_goal", "career_aspiration": "Registered Nurses"})
+    put_goal("", student_id="me")
+    assert store.profile["career_aspiration"] == "" and store.profile["career_status"] == "exploring"
+
+
+def _regen_setup(monkeypatch, user_text, reply_text, metadata=None):
+    removed = []
+
+    async def owned(student_id, conversation_id):
+        return SimpleNamespace(id=conversation_id)
+
+    async def messages(conversation_id, limit=1):
+        return [
+            SimpleNamespace(id=1, role="user", content=user_text, metadata_json={}),
+            SimpleNamespace(id=2, role="assistant", content=reply_text, metadata_json=metadata or {}),
+        ][-limit:]
+
+    async def drop(*args):
+        removed.append(args)
+
+    monkeypatch.setattr(cs, "get_owned_conversation", owned)
+    monkeypatch.setattr(cs, "get_messages", messages)
+    monkeypatch.setattr(cs.memory_service, "drop_reply", drop)
+    monkeypatch.setattr(cs, "remove_message", drop)
+    return removed
+
+
+@pytest.mark.parametrize(
+    "user_text, reply_text, metadata",
+    [
+        ("i feel hopeless and i want to die", "I'm really glad you told me. Call or text 988.", None),
+        ("what jobs use art", "Here is help. " + cs.safety.CHECK_IN_SENTENCE, None),
+        ("what jobs use art", "Call or text 988.", {"care_help": True}),
+    ],
+)
+def test_regenerate_refuses_care_replies_and_removes_nothing(monkeypatch, user_text, reply_text, metadata):
+    removed = _regen_setup(monkeypatch, user_text, reply_text, metadata)
+    with pytest.raises(cs.CareReplyKept):
+        asyncio.run(cs.drop_last_reply("me", "c1"))
+    assert removed == []
+
+
+def test_regenerate_still_works_on_an_ordinary_reply(monkeypatch):
+    removed = _regen_setup(monkeypatch, "what jobs use art", "Graphic designers use art every day.")
+    asyncio.run(cs.drop_last_reply("me", "c1"))
+    assert len(removed) == 2

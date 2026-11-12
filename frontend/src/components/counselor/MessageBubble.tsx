@@ -712,7 +712,7 @@ export function MessageBubble({
           <ConfirmCardView card={metadata.confirm_card} messageId={message.id} chosen={Boolean(metadata.chosen)} />
         )}
 
-        {!metadata.streaming && isLast && onRegenerate && message.id != null && (
+        {!metadata.streaming && isLast && onRegenerate && message.id != null && !metadata.care_help && !/\b(988|741741)\b/.test(message.content) && (
           <button
             type="button"
             disabled={disabled}

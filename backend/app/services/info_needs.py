@@ -48,7 +48,7 @@ ASKS = {
         "label": "about how many volunteer hours you have",
         "fields": [{"id": "service_hours", "label": "Volunteer hours", "placeholder": "e.g. 40"}],
     },
-    "transcript": {"label": "your transcript, so I can see your grades", "link": {"label": "Upload my transcript", "href": "/profile#documents"}},
+    "transcript": {"label": "your transcript, so I can see your grades", "link": {"label": "Upload my transcript", "href": "/profile?tab=documents"}},
     "quiz": {"label": "your interest quiz results", "link": {"label": "Take the interest quiz", "href": "/discover"}},
 }
 

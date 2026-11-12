@@ -53,7 +53,7 @@ from app.services import progress_service as progress
 from app.services import roadmap_service as roadmaps
 from app.services import document_review, pathways, staff_service, text_clean
 from app.services.context_service import build_context, context_block
-from app.services.counselor_service import drop_last_reply, run_turn, run_turn_stream, summarize_if_needed
+from app.services.counselor_service import CareReplyKept, drop_last_reply, run_turn, run_turn_stream, summarize_if_needed
 from app.services import glossary_service, next_step_service
 from app.services.home_service import home_summary
 from app.services.plan_pdf import render_plan_pdf
@@ -161,8 +161,9 @@ async def update_profile(updates: dict[str, Any], student_id: str = Student):
         elif isinstance(value, str):
             updates[key] = value.strip()
 
-    if updates.get("career_aspiration") and "career_status" not in updates:
-        updates["career_status"] = "have_goal"  # one goal everywhere: the chat context reads the status too
+    if "career_aspiration" in updates and "career_status" not in updates:
+        # One goal everywhere: the chat context reads the status too. Clearing the goal (Undo) sets it back to exploring.
+        updates["career_status"] = "have_goal" if updates["career_aspiration"] else "exploring"
 
     profile = await save_profile_dict(student_id, updates)
 
@@ -674,6 +675,8 @@ async def regenerate_counselor_message(conversation_id: str, student_id: str = S
 
     try:
         await drop_last_reply(student_id, conversation_id)
+    except CareReplyKept as exc:
+        raise HTTPException(status_code=409, detail="This reply has help for how you're feeling, so it stays. You can send a new message anytime.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail="The last message isn't a reply, so there is nothing to redo.") from exc
 

@@ -4,7 +4,7 @@ import { FileUp } from "lucide-react";
 import type { RecordsInvite } from "@/types/cie";
 
 /** The one gentle ask for a transcript and resume. Optional, and it links to the existing upload page. */
-export function RecordsInviteCard({ missing, href = "/profile#documents", compact = false }: RecordsInvite & { compact?: boolean }) {
+export function RecordsInviteCard({ missing, href = "/profile?tab=documents", compact = false }: RecordsInvite & { compact?: boolean }) {
   const both = missing.length !== 1;
   const what = both ? "your transcript and resume" : `your ${missing[0]}`;
 

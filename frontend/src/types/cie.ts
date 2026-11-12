@@ -71,6 +71,7 @@ export type ModuleType =
 export type RecordsInvite = { missing: ("transcript" | "resume")[]; href?: string };
 
 export type MessageMetadata = {
+  care_help?: boolean;
   records_invite?: RecordsInvite;
   confirm_card?: ConfirmCard;
   chosen?: boolean;

@@ -146,12 +146,14 @@ def test_regenerate_care_turn_keeps_safety_note(turns, monkeypatch):
     turns.stream(CARE_TEXT)
     regen_setup(turns, monkeypatch)
 
-    async def go():
-        await cs.drop_last_reply("s", "c1")
-        return [e async for e in cs.run_turn_stream("s", conversation_id="c1", text="", retry=True)]
+    before = list(turns.saved)
 
-    events = asyncio.run(go())
-    assert safety.SAFETY_NOTE in events[-1]["assistant_message"]["content"]
+    # Stricter since guided-flow review: a care reply is never redone, so its help (and check-in) can't be lost.
+    with pytest.raises(cs.CareReplyKept):
+        asyncio.run(cs.drop_last_reply("s", "c1"))
+
+    assert turns.saved == before
+    assert safety.SAFETY_NOTE in turns.saved[-1].content
 
 
 def test_regenerate_other_students_conversation_404_and_409(turns, monkeypatch):

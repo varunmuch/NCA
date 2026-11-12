@@ -10,7 +10,7 @@ def test_chances_need_scores_and_grades():
     asked = needs.needs_for("What are my chances at UF?", EMPTY, set())
     assert asked["keys"] == ["tests", "transcript"]
     assert [field["id"] for field in asked["fields"]] == ["sat", "act"]
-    assert asked["links"][0]["href"] == "/profile#documents"
+    assert asked["links"][0]["href"] == "/profile?tab=documents"
     assert asked["question"].startswith("To estimate your chances, I need your SAT or ACT score")
 
 

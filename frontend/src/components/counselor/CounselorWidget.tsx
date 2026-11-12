@@ -261,7 +261,7 @@ export function CounselorWidget() {
     } else if (action === "update_profile") {
       void send("I'd like to update my profile.");
     } else if (action === "upload_document") {
-      router.push("/profile#documents");
+      router.push("/profile?tab=documents");
     } else {
       void send(ACTION_META[action].prompt ?? ACTION_META[action].label, action);
     }
