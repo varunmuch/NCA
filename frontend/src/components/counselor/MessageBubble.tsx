@@ -22,6 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { RecordsInviteCard } from "@/components/documents/RecordsInviteCard";
 import { SetGoalButton } from "@/components/careers/SetGoalButton";
 import { CollegeList } from "@/components/college/CollegeList";
 
@@ -700,6 +701,11 @@ export function MessageBubble({
               );
             })}
           </div>
+        )}
+
+        {/* Counts against the one-card cap: only when no other card is shown. */}
+        {!metadata.streaming && metadata.records_invite && suggestions.length === 0 && !metadata.confirm_card && (
+          <RecordsInviteCard {...metadata.records_invite} compact />
         )}
 
         {!metadata.streaming && metadata.confirm_card && (

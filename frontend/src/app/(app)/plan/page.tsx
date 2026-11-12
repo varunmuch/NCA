@@ -6,7 +6,8 @@ import { PlanTabs } from "@/components/plan/PlanTabs";
 import { Badge, PageHeader } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import { fetchAsStudent, getStudent } from "@/lib/student-session";
-import type { PlanSummary } from "@/types/cie";
+import { PlanGuide } from "@/components/plan/PlanGuide";
+import type { PlanDetail, PlanSummary } from "@/types/cie";
 
 export const metadata: Metadata = { title: "My Path" };
 
@@ -38,6 +39,18 @@ export default async function PlansPage({
   }
 
   const lineages = [...latest.values()];
+
+  // The newest plan carries this week's step and the records invite.
+  const newest = [...lineages].sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))[0];
+  let guide: PlanDetail | null = null;
+
+  if (newest) {
+    try {
+      guide = await fetchAsStudent<PlanDetail>(`/me/plans/${encodeURIComponent(newest.id)}`);
+    } catch {
+      guide = null;
+    }
+  }
 
   const plansPanel =
     lineages.length > 0 ? (
@@ -92,6 +105,8 @@ export default async function PlansPage({
         title={lineages.length ? "Your plans" : "Let's build your plan"}
         description="One plan built from your grades, resume and interests: what to study, where to apply, how to pay for it, and what to do this month."
       />
+
+      {guide && <PlanGuide plan={guide} />}
 
       <PlanTabs
         plans={plansPanel}

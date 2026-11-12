@@ -7,7 +7,6 @@ import {
   GitCompare,
   GraduationCap,
   ListChecks,
-  Map as MapIcon,
   MessageCircle,
   Wrench,
 } from "lucide-react";
@@ -17,14 +16,13 @@ import { ButtonLink } from "@/components/ui/Button";
 import { preparationLabel } from "@/lib/format";
 import type { CareerDetail } from "@/types/cie";
 
-import { CareerRoadmapView } from "@/components/explore/CareerRoadmapView";
 import { FitReasons } from "@/components/explore/FitReasons";
 
 import { CareerCard, FamilyIcon, SaveCareerButton } from "./CareerCard";
 import { CareerFacts } from "./CareerFacts";
 import { CareerSection } from "./CareerSection";
 import { CareerSummaryTiles } from "./CareerSummaryTiles";
-import { SetGoalButton } from "./SetGoalButton";
+import { MakeGoalButton } from "./MakeGoalButton";
 
 function Chips({ items, tone = "neutral" }: { items: string[]; tone?: "neutral" | "primary" }) {
   return (
@@ -73,16 +71,9 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <SetGoalButton title={career.title} />
+          <MakeGoalButton title={career.title} />
           <SaveCareerButton slug={career.slug} title={career.title} saved={Boolean(career.saved)} variant="button" />
-          <ButtonLink
-            href={`/plan?generate=1&goal=${encodeURIComponent(career.title)}`}
-            variant="secondary"
-            icon={<MapIcon aria-hidden className="size-4" />}
-          >
-            Build My Path for this
-          </ButtonLink>
-          <ButtonLink href={askHref} icon={<MessageCircle aria-hidden className="size-4" />}>
+          <ButtonLink href={askHref} variant="secondary" icon={<MessageCircle aria-hidden className="size-4" />}>
             Ask my counselor
           </ButtonLink>
         </div>
@@ -103,9 +94,7 @@ export function CareerDetailView({ career }: { career: CareerDetail }) {
 
       {career.fit && <FitReasons fit={career.fit} />}
 
-      {career.facts && <CareerFacts facts={career.facts} commonEducation={career.common_education} />}
-
-      <CareerRoadmapView slug={career.slug} />
+      {career.facts && <CareerFacts facts={career.facts} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">

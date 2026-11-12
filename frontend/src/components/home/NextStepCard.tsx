@@ -49,7 +49,7 @@ export function NextStepCard({ primary, alternatives = [] }: { primary: NextStep
 
   return (
     <section aria-labelledby="next-step-title" className="rounded-[var(--radius-card)] bg-primary p-4 text-white sm:p-7">
-      <p className="text-sm font-semibold text-white/95">Your next step</p>
+      <p className="text-sm font-semibold text-white/95">{step.id === "setup:quick_quiz" ? "Start here" : "Your next step"}</p>
       <h2 id="next-step-title" className="mt-1 text-lg font-semibold leading-snug sm:text-2xl">
         {step.title}
       </h2>

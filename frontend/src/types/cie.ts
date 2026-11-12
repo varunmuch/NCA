@@ -68,7 +68,10 @@ export type ModuleType =
   | "interview_practice"
   | "career_roadmap";
 
+export type RecordsInvite = { missing: ("transcript" | "resume")[]; href?: string };
+
 export type MessageMetadata = {
+  records_invite?: RecordsInvite;
   confirm_card?: ConfirmCard;
   chosen?: boolean;
   follow_up_question?: string;
@@ -489,6 +492,9 @@ export type PlanSummary = {
 };
 
 export type PlanDetail = PlanSummary & {
+  // Optional until the backend sends them (guided-flow).
+  records_invite?: { show: boolean; missing: ("transcript" | "resume")[] };
+  week_step?: NextStep | null;
   content: PlanContent;
   versions: PlanSummary[];
   task_status: Record<string, ProgressStatus>;

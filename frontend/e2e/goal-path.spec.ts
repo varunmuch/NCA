@@ -9,12 +9,11 @@ test("a career page links to My Path and has no separate roadmap", async ({ page
   await page.goto("/explore/software-developers");
 
   await expect(page.getByRole("heading", { level: 1, name: "Software Developers" })).toBeVisible();
-  await expect(page.getByText("Pay, jobs, and how to get started")).toBeVisible();
+  await expect(page.getByText("How to get started")).toBeVisible();
   await expect(page.getByText("In 30 seconds")).toHaveCount(0);
   await expect(page.getByText(/Roadmap preview/)).toHaveCount(0);
 
-  const path = page.getByRole("link", { name: "Build My Path for this" });
-  await expect(path).toHaveAttribute("href", /\/plan\?generate=1&goal=Software/);
+  await expect(page.getByRole("link", { name: "Build My Path for this" })).toHaveCount(0);
 });
 
 test("making a career the goal", async ({ page }, info) => {
@@ -24,7 +23,7 @@ test("making a career the goal", async ({ page }, info) => {
 
   await page.goto("/explore/software-developers");
   await page.getByRole("button", { name: "Make this my goal" }).click();
-  await expect(page.getByText("Your goal").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/plan/);
 });
 
 // Phase 1 simplified Home: one next step and the five-stage journey; the old duplicate

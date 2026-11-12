@@ -113,12 +113,16 @@ function SignOut({ compact = false, dark = false }: { compact?: boolean; dark?: 
   );
 }
 
+// Chat is a tab on phones and an item in the desktop sidebar; it opens the same thread as the docked panel.
+const CHAT_TAB: NavItem = { href: "/counselor", label: "Chat", icon: MessageCircle };
+
 // One accent for every destination: soft when idle, solid when open.
 const NAV_TILES: Record<string, { soft: string; solid: string; icon: string }> = {
   "/": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
   "/explore": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
   "/plan": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
   "/profile": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
+  "/counselor": { soft: "bg-primary-soft", solid: "bg-primary", icon: "text-primary" },
 };
 
 const PLAIN_TILE = { soft: "bg-surface-2", solid: "bg-ink", icon: "text-ink-muted" };
@@ -253,7 +257,7 @@ function Sidebar({
       </div>
 
       <nav aria-label="Main" className="mt-2 flex flex-col gap-1">
-        {primaryNav.map((item) => (
+        {[...primaryNav, CHAT_TAB].map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} compact={collapsed} />
         ))}
       </nav>
@@ -299,9 +303,6 @@ function MobileTopBar({ onMenu }: { onMenu: () => void }) {
     </header>
   );
 }
-
-// On phones the chat is a tab; it opens the same thread as the docked panel.
-const CHAT_TAB: NavItem = { href: "/counselor", label: "Chat", icon: MessageCircle };
 
 function MobileTabBar({ pathname }: { pathname: string }) {
   return (

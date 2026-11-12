@@ -37,6 +37,7 @@ import { formatDate } from "@/lib/format";
 import type { PlanClarify, PlanDetail, PlanMilestone, PlanStep, ProgressStatus } from "@/types/cie";
 
 import { GeneratingPlan } from "./PlanGenerator";
+import { PlanGuide } from "./PlanGuide";
 import { SimplePlan } from "./SimplePlan";
 
 const REVISION_IDEAS = [
@@ -321,6 +322,8 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
           </Button>
         </div>
       </header>
+
+      <PlanGuide plan={plan} />
 
       {!saved && (
         <InlineNote>

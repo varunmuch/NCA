@@ -23,5 +23,5 @@ test("saying 'I want to become an AI Engineer' offers an AI Engineer page and My
   await open.click();
   await expect(page.getByRole("heading", { level: 1, name: "AI Engineer" })).toBeVisible();
   await expect(page.getByText(/AI Engineer is a job title within Computer and Information Research Scientists/)).toBeVisible();
-  await expect(page.getByText("Pay, jobs, and how to get started")).toBeVisible();
+  await expect(page.getByText("How to get started")).toBeVisible();
 });

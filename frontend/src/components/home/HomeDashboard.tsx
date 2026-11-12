@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Target, Zap } from "lucide-react";
 
 import { timeAgo } from "@/lib/format";
 import type { HomeSummary } from "@/types/cie";
@@ -28,6 +28,11 @@ function Greeting({ home }: { home: HomeSummary }) {
         {home.name ? `, ${home.name}` : ""}.
       </h1>
       <p className="mt-1 text-ink-muted">Every career starts with one small step. Here&apos;s yours.</p>
+      {home.journey?.goal && (
+        <p data-testid="home-goal" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-softer px-3 py-1 text-sm font-semibold text-accent-ink">
+          <Target aria-hidden className="size-4" /> Your goal: {home.journey.goal}
+        </p>
+      )}
     </header>
   );
 }
@@ -81,6 +86,15 @@ export function HomeDashboard({ home }: { home: HomeSummary }) {
     <div className="mx-auto max-w-3xl space-y-6">
       <Greeting home={home} />
       <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
+      {home.next_step.id !== "setup:quick_quiz" && (
+        <Link
+          href="/quick-quiz"
+          className="flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-[15px] font-semibold text-ink hover:border-primary/40 hover:bg-primary-softer"
+        >
+          <Zap aria-hidden className="size-4 text-primary" /> Find 3 careers in 2 minutes
+          <ArrowRight aria-hidden className="ml-auto size-4 text-ink-soft" />
+        </Link>
+      )}
       <ProgressStepper home={home} />
       <AgentActivity />
       <ContinueList home={home} />

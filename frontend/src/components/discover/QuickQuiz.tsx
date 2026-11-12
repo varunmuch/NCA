@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Dices, SkipForward } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import { MakeGoalButton } from "@/components/careers/MakeGoalButton";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton, ErrorNotice } from "@/components/ui/Feedback";
 import { api } from "@/lib/api";
@@ -109,6 +110,7 @@ export function QuickQuiz() {
                     <p className="mt-2 text-sm text-ink-muted">From: {Array.from(new Set(reason.signals.map((signal) => KIND_LABEL[signal.kind]))).join(", ")}</p>
                   </div>
                 ))}
+                <MakeGoalButton title={match.title} className="mt-3 w-full sm:w-auto" />
               </Card>
             </li>
           ))}

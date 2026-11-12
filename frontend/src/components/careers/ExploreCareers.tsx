@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Search,
   X,
+  Zap,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/Card";
@@ -163,9 +164,14 @@ export function ExploreCareers() {
         title="Explore careers"
         description="Search or filter to find jobs that might fit you. You don't need it all figured out."
         actions={
-          <ButtonLink href="/profile?tab=quiz" variant="soft" size="sm" icon={<Lightbulb aria-hidden className="size-4" />}>
-            Take the interest quiz
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/quick-quiz" size="md" icon={<Zap aria-hidden className="size-4" />}>
+              Find 3 careers in 2 minutes
+            </ButtonLink>
+            <ButtonLink href="/profile?tab=quiz" variant="soft" size="md" icon={<Lightbulb aria-hidden className="size-4" />}>
+              Take the interest quiz
+            </ButtonLink>
+          </div>
         }
       />
 
