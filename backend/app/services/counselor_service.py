@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, record_updates, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
+from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, plan_service, record_updates, records_invite, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -1475,6 +1475,14 @@ async def _turn_events(
         if card:
             metadata["confirm_card"] = card
 
+    # Once per conversation, after a goal or plan exists: one invite for the missing transcript/resume. Never on care.
+    if not care and action not in MODULE_ACTIONS and not _has_card(metadata) and not info_request:
+        item = await _records_invite(student_id, conversation.id, context)
+
+        if item:
+            metadata["records_invite"] = item
+
+    _cap_extras(metadata)
     assistant_message = await add_message(
         student_id,
         conversation.id,
@@ -1512,6 +1520,32 @@ async def _turn_events(
     }
 
 
+def _has_card(metadata: dict) -> bool:
+    return bool(metadata.get("colleges") or metadata.get("career_suggestions") or metadata.get("confirm_card") or metadata.get("module"))
+
+
+async def _records_invite(student_id: str, conversation_id: str, context: dict) -> dict | None:
+    """The records invite for this turn, or None. Best effort: a problem here never fails the reply."""
+
+    try:
+        profile = context.get("profile") or {}
+        record = context.get("record") or {}
+
+        if not records_invite.missing_documents(record):
+            return None
+
+        if any((message.metadata_json or {}).get("records_invite") for message in await get_messages(conversation_id)):
+            return None
+
+        has_plan = records_invite.has_goal(profile) or await plan_service.latest_plan(student_id) is not None
+
+        return records_invite.invite(profile, record, has_plan=has_plan, chat=True)
+    except Exception as exc:  # noqa: BLE001 - best effort
+        logger.warning("Records invite skipped: %s", type(exc).__name__)
+
+        return None
+
+
 def _cap_extras(metadata: dict) -> None:
     """Every chat path: at most 3 quick-reply chips and 1 card (a college card replaces a career card)."""
 
@@ -1523,6 +1557,10 @@ def _cap_extras(metadata: dict) -> None:
         metadata["career_suggestions"] = []
     elif metadata.get("career_suggestions"):
         metadata["career_suggestions"] = list(metadata["career_suggestions"])[:MAX_CARDS]
+
+    # The records invite is a card too: it never sits next to another one.
+    if metadata.get("records_invite") and _has_card(metadata):
+        metadata.pop("records_invite")
 
 
 def _lead_sources_with(context: dict, page: dict | None) -> None:

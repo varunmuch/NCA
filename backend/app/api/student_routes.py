@@ -45,7 +45,7 @@ from app.services import account_service
 from app.services.rate_limit import limited
 from app.services import memory_manage
 from app.services import career_catalog, career_fit_service, college_cost_service
-from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, quick_quiz, service_hours, student_record
+from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, quick_quiz, records_invite, service_hours, student_record
 from app.services import conversation_service as conversations
 from app.services import document_service as documents
 from app.services import plan_service as plans
@@ -160,6 +160,9 @@ async def update_profile(updates: dict[str, Any], student_id: str = Student):
             updates[key] = [str(item).strip()[:100] for item in value if str(item).strip()][:30]
         elif isinstance(value, str):
             updates[key] = value.strip()
+
+    if updates.get("career_aspiration") and "career_status" not in updates:
+        updates["career_status"] = "have_goal"  # one goal everywhere: the chat context reads the status too
 
     profile = await save_profile_dict(student_id, updates)
 
@@ -1271,10 +1274,16 @@ async def get_plan(plan_id: str, student_id: str = Student):
         plans.relink_opportunities(detail["content"])
         plans.replace_counselor_referrals(detail["content"])
 
+    profile = await get_profile_dict(student_id)
+    record = await student_record.build_record(student_id, profile)
+
     # Chances and Bright Futures follow today's record (new scores, a new transcript).
     if pathway:
-        record = await student_record.build_record(student_id, await get_profile_dict(student_id))
         plans.fit_pathway(pathway, record)
+
+    # This week's step is Home's Next Step, from the same source, never a second ranking.
+    detail["week_step"] = (await next_step_service.next_steps(student_id, record_shown=False, profile=profile, record=record))["primary"]
+    detail["records_invite"] = records_invite.public(records_invite.invite(profile, record, has_plan=True, chat=False))
 
     return detail
 
