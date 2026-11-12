@@ -308,6 +308,14 @@ def _drop_trailing_question(reply: str, follow_up: str) -> str:
     return trimmed if len(trimmed) > 40 else reply
 
 
+def recent_student_text(context: dict, latest: str, count: int = 5) -> str:
+    """The student's last few messages, so a script they wrote earlier survives a later "ok"."""
+
+    earlier = [t.get("content", "") for t in context.get("turns") or [] if t.get("role") == "user"][-count:]
+
+    return " ".join([*earlier, latest])
+
+
 def _validate_output(
     output: dict,
     student_message: str,
@@ -1041,7 +1049,7 @@ async def run_turn_stream(
                     logger.warning("Career page wasn't ready in time")
             output = _validate_output(
                 {**extras, "reply": reply},
-                text,
+                recent_student_text(context, text),
                 context["candidates"],
                 corpus=grounding_corpus(context, text),
                 recalled=recalled_corpus(context),
@@ -1068,7 +1076,9 @@ async def run_turn_stream(
             if not care and not info_request and not any(item["kind"] in ("ask", "change_minor") for item in agent_actions):
                 # The reply ends with the same next step Home shows, unless it asks its one question.
                 step = await next_step_service.counselor_step(student_id)
-                tailed = next_step_service.with_next_step_tail(output["reply"], output.get("follow_up_question", ""), step)
+                tailed = next_step_service.with_next_step_tail(
+                    output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text)
+                )
 
                 if tailed != output["reply"]:
                     yield {"event": "delta", "text": tailed[len(output["reply"]):]}

@@ -73,7 +73,7 @@ function ResourceChip({ resource }: { resource: PlanResource }) {
       className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-teal/30 bg-teal-soft px-3 py-1 text-xs font-semibold text-teal hover:border-teal"
     >
       <span className="truncate">{resource.title}</span>
-      <span className="font-normal text-teal/80">· {resource.kind}</span>
+      <span className="font-normal text-teal">· {resource.kind}</span>
       <ExternalLink aria-hidden className="size-3 shrink-0" />
     </a>
   );

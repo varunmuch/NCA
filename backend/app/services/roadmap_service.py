@@ -662,11 +662,23 @@ def merge_progress(old: dict | None, new: dict) -> dict:
     return merged
 
 
+def _sourced(entry: dict) -> bool:
+    """A link or source a student sees must carry source, url and as_of (same rule as update_queue.validate)."""
+
+    return all(entry.get(field) for field in ("source", "url", "as_of"))
+
+
 def apply_updates(resources: list[dict], approved: list[dict]) -> list[dict]:
     """Approved updates only: a broken link is hidden, a changed one takes its approved fields."""
 
     hidden = {u["target_id"] for u in approved if u["data_file"] == RESOURCES_FILE and u["change"] == "broken"}
-    patches = {u["target_id"]: u["entry"] for u in approved if u["data_file"] == RESOURCES_FILE and u["change"] in ("update", "changed") and u.get("entry")}
+    patches = {
+        u["target_id"]: u["entry"]
+        for u in approved
+        if u["data_file"] == RESOURCES_FILE
+        and u.get("entry")
+        and (u["change"] == "update" or (u["change"] == "changed" and _sourced(u["entry"])))
+    }
     out = []
 
     for item in resources:

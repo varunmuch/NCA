@@ -7,8 +7,10 @@ STEP = {"id": "setup:resume", "title": "Add your resume, with everything you've 
 
 def test_tail_helper_never_leaves_a_reply_with_neither():
     assert ns.with_next_step_tail("Nurses help people.", "", STEP).endswith("Your next step: " + STEP["title"] + ".")
-    assert ns.with_next_step_tail("Nurses help people. Which one?", "", STEP) == "Nurses help people. Which one?"
-    assert ns.with_next_step_tail("Nurses help people.", "Which unit?", STEP) == "Nurses help people."
+    # Chat and Home never disagree: the step is named even when the reply asks its one question.
+    asked = ns.with_next_step_tail("Nurses help people. Which one?", "", STEP)
+    assert asked.startswith("Nurses help people. Which one?") and asked.endswith("Your next step: " + STEP["title"] + ".")
+    assert ns.with_next_step_tail("Nurses help people.", "Which unit?", STEP).endswith("Your next step: " + STEP["title"] + ".")
     assert ns.with_next_step_tail("Hi.", "", None) == "Hi."
 
 

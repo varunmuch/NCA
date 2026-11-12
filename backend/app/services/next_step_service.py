@@ -18,6 +18,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app.core.database import AsyncSessionLocal
+from app.services import text_clean
 
 DEADLINES_PATH = Path(__file__).resolve().parents[1] / "data" / "deadlines.json"
 DEADLINE_FIELDS = ("id", "title", "date", "grades", "source", "url", "as_of")
@@ -279,13 +280,25 @@ def rank(candidates: list[dict], hidden: set[str], away_days: int = 0) -> dict:
     return {"primary": public(ordered[0]), "alternatives": [public(step) for step in ordered[1:3]]}
 
 
-def with_next_step_tail(reply: str, follow_up: str, step: dict | None) -> str:
-    """A normal reply ends with the next step, or with the one question it asks: never neither."""
+def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: str = "") -> str:
+    """
+    Every normal reply names the student's next step, so chat and Home never disagree, even when
+    the reply also asks its one question (the question stays in the body). The title can come from
+    stored plan or model text and is added after grounding and the script scrub, so it is scrubbed
+    here (care turns, info requests and module turns never call this).
+    """
 
-    if step is None or follow_up.strip() or reply.rstrip().endswith("?"):
+    del follow_up  # kept for callers; a follow-up question no longer suppresses the step
+
+    if step is None:
         return reply
 
-    return f"{reply.rstrip()}\n\nYour next step: {step['title']}."
+    title = text_clean.clean_paragraph(text_clean.strip_foreign(str(step.get("title") or ""), allow)).strip().rstrip(".")
+
+    if not title:
+        return reply
+
+    return f"{reply.rstrip()}\n\nYour next step: {title}."
 
 
 async def _load_events(student_id: str) -> list[dict]:

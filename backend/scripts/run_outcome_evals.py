@@ -271,7 +271,7 @@ async def counselor_reply(persona: dict, case: dict) -> dict:
 
     from app.core.database import AsyncSessionLocal
     from app.db.models import Student
-    from app.memory.service import ensure_student
+    from app.services.memory_service import ensure_student
     from app.services import counselor_service
     from app.services.student_service import save_profile_dict
 

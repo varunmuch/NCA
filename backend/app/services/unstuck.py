@@ -32,25 +32,35 @@ def is_stuck(text: str, extras: dict | None = None) -> bool:
     return looks_stuck(text) or bool((extras or {}).get("stuck"))
 
 
-def _sentences(text: str) -> list[str]:
-    return [part for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part]
+def _pieces(text: str) -> list[str]:
+    """Sentences alternating with the whitespace between them, so paragraph breaks survive."""
+
+    return re.split(r"(?<=[.!?])(\s+)", text.strip())
 
 
 def limit_questions(reply: str, maximum: int = MAX_QUESTIONS) -> str:
     """Keep the first question; later question sentences are dropped (never cut mid-sentence)."""
 
-    kept, asked = [], 0
+    pieces = _pieces(reply)
+    kept: list[str] = []
+    asked = 0
 
-    for sentence in _sentences(reply):
+    for i in range(0, len(pieces), 2):
+        sentence = pieces[i]
+        gap = pieces[i + 1] if i + 1 < len(pieces) else ""
+
+        if not sentence:
+            continue
+
         if sentence.endswith("?"):
             asked += 1
 
             if asked > maximum:
                 continue
 
-        kept.append(sentence)
+        kept.append(sentence + gap)
 
-    return " ".join(kept) if kept else reply
+    return "".join(kept).strip() if kept else reply
 
 
 def shape(reply: str, quick_replies: list[str]) -> tuple[str, list[str]]:

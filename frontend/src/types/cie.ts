@@ -110,6 +110,9 @@ export type InfoRequest = {
 
 export type PlanClarify = { clarify: { question: string; options: string[] } };
 
+/** A distress or crisis message: the server answers with care text and changes nothing. */
+export type PlanCare = { care: { reply: string } };
+
 export type AgentAction = { kind: string; text: string; href?: string; running?: boolean };
 
 export type AgentActivityItem = {
@@ -893,6 +896,7 @@ export type QuickPath = {
 export type PlanStreamEvent =
   | { event: "progress"; text: string }
   | { event: "done"; plan: PlanDetail }
+  | { event: "care"; reply: string }
   | { event: "error"; message: string };
 
 // Suggestions from a transcript or resume, aimed at the student's goal.

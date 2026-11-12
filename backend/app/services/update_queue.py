@@ -32,7 +32,10 @@ def validate(change: str, entry: dict) -> None:
     if change not in CHANGES:
         raise ValueError("Unknown change kind.")
 
-    if change in ("add", "update") and not all(entry.get(field) for field in ("source", "url", "as_of")):
+    # A "changed" row can patch a url or source that students see, so it needs the same proof.
+    carries_link = change == "changed" and any(entry.get(field) for field in ("url", "source"))
+
+    if (change in ("add", "update") or carries_link) and not all(entry.get(field) for field in ("source", "url", "as_of")):
         raise ValueError("Added or updated data needs a source, url and as_of.")
 
 

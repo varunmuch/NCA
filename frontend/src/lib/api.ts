@@ -2,6 +2,7 @@ import type {
   ServiceHours,
   AcademicAnswers,
   PlanClarify,
+  PlanCare,
   AgentActivityItem,
   QuizFollowUps,
   StudentRecord,
@@ -463,7 +464,7 @@ export const api = {
   plan: (id: string) => request<PlanDetail>(`/me/plans/${id}`),
 
   /** Build a plan and hear what the counselor is checking while it works. */
-  streamPlan: async (payload: { career_goal?: string; instruction?: string }, onProgress: (text: string) => void): Promise<PlanDetail> => {
+  streamPlan: async (payload: { career_goal?: string; instruction?: string }, onProgress: (text: string) => void): Promise<PlanDetail | PlanCare> => {
     let response: Response;
 
     try {
@@ -501,6 +502,10 @@ export const api = {
       throw new ApiError(finished.message, 503);
     }
 
+    if (finished.event === "care") {
+      return { care: { reply: finished.reply } };
+    }
+
     return (finished as { plan: PlanDetail }).plan;
   },
 
@@ -514,14 +519,14 @@ export const api = {
     ),
 
   generatePlan: (payload: { career_goal?: string; instruction?: string }) =>
-    request<PlanDetail>(
+    request<PlanDetail | PlanCare>(
       "/me/plans",
       { method: "POST", body: json(payload) },
       "Your plan couldn't be created just now. Please try again."
     ),
 
   revisePlan: (id: string, payload: { instruction?: string; career_goal?: string }) =>
-    request<PlanDetail | PlanClarify>(`/me/plans/${id}/revise`, { method: "POST", body: json(payload) }),
+    request<PlanDetail | PlanClarify | PlanCare>(`/me/plans/${id}/revise`, { method: "POST", body: json(payload) }),
 
   savePlan: (id: string) => request<PlanDetail>(`/me/plans/${id}/save`, { method: "POST" }),
 

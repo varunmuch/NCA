@@ -21,7 +21,7 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.core.llm import LLMError, background_json
 from app.db.models import CareerPlan, ProgressTask, ProgressTimeline
-from app.services import agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, student_record, text_clean
+from app.services import safety, agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, student_record, text_clean
 from app.services.context_service import build_context, college_text, context_block, grounding_corpus, target_majors
 from app.services.student_service import get_profile_dict, save_profile_dict
 
@@ -827,6 +827,19 @@ async def get_owned_plan(student_id: str, plan_id: str) -> CareerPlan:
         raise HTTPException(status_code=404, detail="Plan not found.")
 
     return plan
+
+
+def care_reply(*texts: str) -> str | None:
+    """
+    A reply built in code when any Plan chat text reads as crisis or distress.
+    The route returns it before any model call or plan change. Never logged.
+    """
+
+    for text in texts:
+        if text and safety.needs_care(text):
+            return "I'm glad you told me. This matters more than any plan. " + safety.SAFETY_NOTE + " Your plan will wait for you."
+
+    return None
 
 
 async def generate_plan(student_id: str, *, career_goal: str = "", instruction: str = "") -> dict:

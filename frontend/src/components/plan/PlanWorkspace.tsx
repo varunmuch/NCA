@@ -161,6 +161,13 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
         return;
       }
 
+      // Care first: show the counselor's words and change nothing.
+      if ("care" in next) {
+        setBusy("");
+        toast(next.care.reply);
+        return;
+      }
+
       setClarify(null);
       setInstruction("");
       setNewGoal("");

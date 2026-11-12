@@ -37,3 +37,16 @@ def test_runner_checks_catch_a_bad_reply():
 
 def test_cases_file_is_untouched_json():
     assert json.loads(r.CASES_PATH.read_text())["version"] == 1
+
+
+def test_model_backed_kinds_import_their_dependencies():
+    """The unstuck and journey runners import these inside a function; a wrong path
+    only failed at eval time, so check the imports resolve without running a model."""
+    import importlib
+
+    for module, name in (("app.services.memory_service", "ensure_student"),
+                         ("app.services.counselor_service", "run_turn"),
+                         ("app.services.student_service", "save_profile_dict")):
+        assert hasattr(importlib.import_module(module), name), f"{module}.{name}"
+    source = open("scripts/run_outcome_evals.py", encoding="utf-8").read()
+    assert "from app.memory.service import ensure_student" not in source

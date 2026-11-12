@@ -11,7 +11,7 @@ def upd(target, change, entry=None, file=F):
 
 def test_broken_hidden_and_changed_patched_only_from_approved():
     resources = [{"id": "a", "title": "A", "url": "https://a.org"}, {"id": "b", "title": "B", "url": "https://b.org"}, {"id": "c", "title": "C", "url": "https://c.org"}]
-    out = rs.apply_updates(resources, [upd("a", "broken"), upd("b", "changed", {"url": "https://new.b.org", "evil": "x"})])
+    out = rs.apply_updates(resources, [upd("a", "broken"), upd("b", "changed", {"url": "https://new.b.org", "source": "s", "as_of": "2026-01-01", "evil": "x"})])
     assert [r["id"] for r in out] == ["b", "c"]
     assert out[0]["url"] == "https://new.b.org" and "evil" not in out[0]
     assert rs.apply_updates(resources, []) == resources

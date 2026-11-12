@@ -1121,6 +1121,10 @@ async def get_plans(student_id: str = Student):
 
 @router.post("/me/plans", dependencies=[limited("plan")])
 async def create_plan(payload: PlanGenerate, student_id: str = Student):
+    # Care first: no model call and no plan change.
+    if (reply := plans.care_reply(payload.instruction, payload.career_goal)) is not None:
+        return {"care": {"reply": reply}}
+
     try:
         return await plans.generate_plan(
             student_id,
@@ -1137,6 +1141,12 @@ async def create_plan_stream(payload: PlanGenerate, student_id: str = Student):
     The same as POST /me/plans, as server-sent events: progress lines while
     the plan is built (what the counselor is checking), then done or error.
     """
+
+    if (reply := plans.care_reply(payload.instruction, payload.career_goal)) is not None:
+        async def care_events():
+            yield _sse({"event": "care", "reply": reply})
+
+        return StreamingResponse(care_events(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     queue: asyncio.Queue = asyncio.Queue()
 
@@ -1194,6 +1204,9 @@ async def patch_plan(plan_id: str, updates: dict[str, Any], student_id: str = St
 
 @router.post("/me/plans/{plan_id}/revise", dependencies=[limited("plan")])
 async def revise_plan(plan_id: str, payload: PlanRevise, student_id: str = Student):
+    if (reply := plans.care_reply(payload.instruction, payload.career_goal)) is not None:
+        return {"care": {"reply": reply}}
+
     if not payload.instruction.strip() and not payload.career_goal.strip():
         raise HTTPException(status_code=400, detail="Tell the counselor what to change.")
 

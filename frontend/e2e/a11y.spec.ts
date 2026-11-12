@@ -25,3 +25,14 @@ for (const { name, path } of pages) {
     expect(serious.map((item) => `${item.id}: ${item.help} (${item.nodes.length})`)).toEqual([]);
   });
 }
+
+test("My Path with the Plan chat tab open has no serious accessibility problems", async ({ page }) => {
+  await open(page, "/plan");
+  await page.getByRole("tab", { name: "Plan chat" }).click();
+  await page.waitForLoadState("networkidle");
+
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const serious = results.violations.filter((item) => item.impact === "serious" || item.impact === "critical");
+
+  expect(serious.map((item) => `${item.id}: ${item.help} (${item.nodes.length})`)).toEqual([]);
+});
