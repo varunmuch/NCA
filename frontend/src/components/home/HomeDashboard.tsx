@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Target, Zap } from "lucide-react";
 
@@ -23,6 +24,17 @@ function greeting() {
 function Greeting({ home }: { home: HomeSummary }) {
   return (
     <header>
+      <div className="relative mb-5 h-36 overflow-hidden rounded-[var(--radius-card)] border border-line sm:h-52">
+        <Image
+          src="/brand/neocity-academy-building.jpg"
+          alt="The NeoCity Academy building in Kissimmee, Florida"
+          fill
+          sizes="(min-width: 1024px) 960px, 100vw"
+          loading="eager"
+          fetchPriority="high"
+          className="object-cover object-[50%_45%]"
+        />
+      </div>
       <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2.25rem]">
         {greeting()}
         {home.name ? `, ${home.name}` : ""}.
