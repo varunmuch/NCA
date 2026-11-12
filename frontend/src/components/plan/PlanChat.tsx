@@ -196,7 +196,8 @@ export function PlanChat({
         setStep(0);
         setTypingCareer(false);
       } else {
-        setPlan(result);
+        // The stream returns the bare plan; the full detail adds checklist status and date flags.
+        setPlan(await api.plan(result.id).catch(() => result));
         setStep(3);
         say(bubble("counselor", "Your plan is ready. Want to change anything? Just tell me."));
       }
@@ -273,7 +274,7 @@ export function PlanChat({
         say(bubble("counselor", next.clarify.question));
         setClarify(next.clarify.options);
       } else {
-        setPlan(next);
+        setPlan(await api.plan(next.id).catch(() => next));
         say(bubble("counselor", `Done. This is version ${next.version}. You can see what changed at the top of your plan.`));
       }
     } catch (caught) {
@@ -305,12 +306,12 @@ export function PlanChat({
     if (!taskId || !plan) {
       return;
     }
-    const next: ProgressStatus = plan.task_status[String(taskId)] === "done" ? "not_started" : "done";
+    const next: ProgressStatus = (plan.task_status ?? {})[String(taskId)] === "done" ? "not_started" : "done";
     setTaskBusy(taskId);
 
     try {
       await api.updateTask(taskId, { status: next });
-      setPlan((value) => (value ? { ...value, task_status: { ...value.task_status, [String(taskId)]: next } } : value));
+      setPlan((value) => (value ? { ...value, task_status: { ...(value.task_status ?? {}), [String(taskId)]: next } } : value));
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : "Couldn't update that step.", "error");
     } finally {

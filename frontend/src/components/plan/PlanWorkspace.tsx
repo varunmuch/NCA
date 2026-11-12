@@ -188,13 +188,13 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
       return;
     }
 
-    const current = plan.task_status[String(taskId)];
+    const current = (plan.task_status ?? {})[String(taskId)];
     const next: ProgressStatus = current === "done" ? "not_started" : "done";
     setTaskBusy(taskId);
 
     try {
       await api.updateTask(taskId, { status: next });
-      setPlan((value) => ({ ...value, task_status: { ...value.task_status, [String(taskId)]: next } }));
+      setPlan((value) => ({ ...value, task_status: { ...(value.task_status ?? {}), [String(taskId)]: next } }));
 
       if (next === "done") {
         toast("Nice work! Step completed.");
@@ -258,7 +258,7 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
 
   const milestones = content.short_term_milestones ?? [];
   const actionTaskIds = content.next_action_task_ids ?? [];
-  const doneCount = milestones.filter((item) => plan.task_status[String(item.task_id)] === "done").length;
+  const doneCount = milestones.filter((item) => (plan.task_status ?? {})[String(item.task_id)] === "done").length;
 
   return (
     <div className="space-y-6 pb-10">
@@ -339,7 +339,7 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
         <ol className="mt-4 grid gap-3 md:grid-cols-3">
           {content.next_three_actions.map((action, index) => {
             const taskId = actionTaskIds[index];
-            const done = Boolean(taskId) && plan.task_status[String(taskId)] === "done";
+            const done = Boolean(taskId) && (plan.task_status ?? {})[String(taskId)] === "done";
 
             return (
               <li key={action} className="flex gap-3 rounded-2xl bg-canvas/8 p-4 ring-1 ring-canvas/10">
@@ -465,7 +465,7 @@ export function PlanWorkspace({ initial, initialTab }: { initial: PlanDetail; in
           )}
           <ul className="mt-4 space-y-3">
             {milestones.map((milestone) => {
-              const done = plan.task_status[String(milestone.task_id)] === "done";
+              const done = (plan.task_status ?? {})[String(milestone.task_id)] === "done";
 
               return (
                 <li key={milestone.id} className="flex gap-3 rounded-2xl border border-line p-3.5">

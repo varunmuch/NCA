@@ -166,7 +166,7 @@ export function SimplePlan({
   const careers = content.careers ?? [];
   const [editing, setEditing] = useState<PlanStep[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const done = steps.filter((step, index) => !step.past && plan.task_status[String(taskIds[index])] === "done").length;
+  const done = steps.filter((step, index) => !step.past && (plan.task_status ?? {})[String(taskIds[index])] === "done").length;
   const currentCount = steps.filter((step) => !step.past).length;
   const sources = [...new Set(careers.flatMap((career) => [career.pay_source, career.outlook_source]).filter(Boolean))];
 
@@ -221,7 +221,7 @@ export function SimplePlan({
             <ol className="mt-5 space-y-4">
               {[...steps.map((step, index) => ({ step, index })).filter((entry) => !entry.step.past), ...steps.map((step, index) => ({ step, index })).filter((entry) => entry.step.past)].map(({ step, index }) => {
                 const taskId = taskIds[index];
-                const isDone = Boolean(taskId) && plan.task_status[String(taskId)] === "done";
+                const isDone = Boolean(taskId) && (plan.task_status ?? {})[String(taskId)] === "done";
 
                 return (
                   <li key={`${step.title}-${index}`} className={`flex gap-4 ${step.past ? "opacity-80" : ""}`}>
