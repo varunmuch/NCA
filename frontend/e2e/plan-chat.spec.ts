@@ -48,6 +48,25 @@ test("the Plan chat tab opens by keyboard and shows its panel", async ({
   ).toBeVisible();
 });
 
+test("the Plan chat fits a 390px phone with no sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/plan");
+  await page.getByRole("tab", { name: "Plan chat" }).click();
+
+  const log = page.getByLabel("Conversation with your counselor");
+  await expect(log).toBeVisible();
+  const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, view: window.innerWidth }));
+  expect(widths.page).toBeLessThanOrEqual(widths.view);
+
+  // On a phone the chat comes first and the plan sits below it.
+  const plan = page.getByRole("tabpanel", { name: "Plan chat" }).getByText(/Your plan|Building your plan|This month/).first();
+  if (await plan.count()) {
+    const chatBox = await log.boundingBox();
+    const planBox = await plan.boundingBox();
+    if (chatBox && planBox) expect(chatBox.y).toBeLessThan(planBox.y);
+  }
+});
+
 test("a care message in the Plan chat shows the care reply", async ({
   page,
 }) => {
