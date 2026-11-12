@@ -173,7 +173,7 @@ test("the floating counselor explains the plan from the page it's on", async ({ 
   await expect(widget.getByText(/Looking at My Path/)).toBeVisible();
   await widget.getByRole("button", { name: "Why are these colleges in my plan?" }).click();
   await expect(widget.locator(".prose-chat").last()).toContainText(/\w+/, { timeout: 60_000 });
-  await page.screenshot({ path: "e2e/screenshots/widget.png" });
+  await page.screenshot({ path: "test-results/screenshots/widget.png" });
 
   // The full counselor page has no bubble.
   await page.goto("/counselor");

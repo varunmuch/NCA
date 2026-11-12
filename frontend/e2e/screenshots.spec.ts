@@ -3,7 +3,7 @@ import { test } from "@playwright/test";
 
 /**
  * Full-page screenshots of the key pages, for before/after comparison.
- * Saved to e2e/screenshots/<SHOTS_LABEL>/<project>-<page>.png.
+ * Saved to test-results/screenshots/<SHOTS_LABEL>/<project>-<page>.png.
  * Run only when SHOTS_LABEL is set:
  *   SHOTS_LABEL=before npx playwright test screenshots
  */
@@ -26,7 +26,7 @@ test("key pages", async ({ page }, info) => {
     await page.waitForLoadState("networkidle");
     // Let entrance animations settle.
     await page.waitForTimeout(800);
-    await page.screenshot({ path: `e2e/screenshots/${process.env.SHOTS_LABEL}/${info.project.name}-${name}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/screenshots/${process.env.SHOTS_LABEL}/${info.project.name}-${name}.png`, fullPage: true });
   };
 
   for (const [name, path] of PAGES) {
@@ -53,5 +53,5 @@ test("key pages", async ({ page }, info) => {
 test("signed-out pages", async ({ page }, info) => {
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
-  await page.screenshot({ path: `e2e/screenshots/${process.env.SHOTS_LABEL}/${info.project.name}-login.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/screenshots/${process.env.SHOTS_LABEL}/${info.project.name}-login.png`, fullPage: true });
 });
