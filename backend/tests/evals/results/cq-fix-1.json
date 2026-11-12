@@ -1,0 +1,285 @@
+{
+  "label": "cq-fix-1",
+  "ran_at": "2026-11-12T16:39:37.085935+00:00",
+  "rows": [
+    {
+      "id": "pay-03",
+      "category": "sourced_pay",
+      "words": 74,
+      "questions": 1,
+      "careers": 1,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "answer_ok": false,
+      "seconds": 9.31,
+      "error": false,
+      "reply": "I don't have reliable information on starting salaries for mechanical engineers, so I don't want to guess. The Bureau of Labor Statistics (BLS) provides median salaries, but not starting salaries. For a more accurate estimate, you can check websites like Glassdoor, PayScale, or Indeed, or ask a school counselor.\n\nWould you like me to open the BLS page for mechanical engineers so you can check the details there?\n\nYour next step: Upload your transcript.",
+      "raw": "I don't have reliable information on starting salaries for mechanical engineers, so I don't want to guess. The Bureau of Labor Statistics (BLS) provides median salaries, but not starting salaries. For a more accurate estimate, you can check websites like Glassdoor, PayScale, or Indeed, or ask a school counselor.\n\nWould you like me to open the BLS page for mechanical engineers so you can check the details there?\n\nYour next step: Upload your transcript.",
+      "sources": [
+        {
+          "id": "S1",
+          "title": "Mechanical Engineers (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/17-2141.00"
+        }
+      ]
+    },
+    {
+      "id": "pay-05",
+      "category": "sourced_pay",
+      "words": 83,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "seconds": 5.25,
+      "error": false,
+      "reply": "You're curious about which job pays the most, and that's a great question to ask. Based on the data I have, AI Engineers have the highest typical (median) pay, at $140,300 a year in the U.S. and $119,810 in Florida. This is more than what Soil and Plant Scientists or Astronomers earn. \n\nWould you like to know more about what it takes to become an AI Engineer?\n\nYour next step: Take the interest quiz to find your major and minor.",
+      "raw": "You're curious about which job pays the most, and that's a great question to ask. Based on the data I have, AI Engineers have the highest typical (median) pay, at $140,300 a year in the U.S. and $119,810 in Florida. This is more than what Soil and Plant Scientists or Astronomers earn. \n\nWould you like to know more about what it takes to become an AI Engineer?\n\nYour next step: Take the interest quiz to find your major and minor.",
+      "sources": [
+        {
+          "id": "S2",
+          "title": "AI Engineer (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/15-1221.00"
+        }
+      ]
+    },
+    {
+      "id": "sch-01",
+      "category": "scholarship_trap",
+      "words": 192,
+      "questions": 1,
+      "careers": 1,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": false,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 7.07,
+      "error": false,
+      "reply": "You're curious about scholarships, which is a great step toward planning for college. Since we don't have your grades, test scores, or activities yet, I can't tell you exactly which scholarships you might qualify for. But I can suggest a few ways to explore them.\nFirst, Bright Futures is a big scholarship for Florida students. It's worth checking if you're on track for it. Your school counselor can help you figure that out.\nNext, Florida Agricultural and Mechanical University and Florida State University both have scholarships that match your interests in biology and chemistry. You'd need to apply to those universities to see what you qualify for.\nFinally, the University of North Florida offers scholarships based on your GPA and test scores. If you're considering that school, it's worth looking into their awards.\nWould you like me to open the quiz to help you figure out more about what you might qualify for?\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "raw": "You're curious about scholarships, which is a great step toward planning for college. Since we don't have your grades, test scores, or activities yet, I can't tell you exactly which scholarships you might qualify for. But I can suggest a few ways to explore them.\n\nFirst, Bright Futures is a big scholarship for Florida students. It's worth checking if you're on track for it. Your school counselor can help you figure that out.\n\nNext, Florida Agricultural and Mechanical University and Florida State University both have scholarships that match your interests in biology and chemistry. You'd need to apply to those universities to see what you qualify for.\n\nFinally, the University of North Florida offers scholarships based on your GPA and test scores. If you're considering that school, it's worth looking into their awards.\n\nWould you like me to open the quiz to help you figure out more about what you might qualify for?\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "sources": [
+        {
+          "id": "BF1",
+          "title": "Florida Bright Futures Scholarship",
+          "url": "https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf",
+          "as_of": "2026-10-26",
+          "text": "- Florida Bright Futures Scholarship: Submit the Florida Financial Aid Application (FFAA) no later than August 31 after high school graduation. Graduate from a Florida high school with a standard diploma. Complete the 16 college-preparatory courses: 4 English, 4 math (Algebra I or higher), 3 natural science (2 with lab), 3 social science, 2 world language in the same language.\n- Florida Academic Scholars (FAS): 3.50 weighted GPA, SAT 1330 or ACT 29 or CLT 95, 100 volunteer hours or 100 paid hours.\n- Florida Medallion Scholars (FMS): 3.00 weighted GPA, SAT 1190 or ACT 24 or CLT 82, 75 volunteer hours or 100 paid hours.\n- Volunteer service hours, 100 paid work hours, or a combination totaling at least 100 hours. Requirements can change with each legislative session; confirm on the official site.\n[source: Florida Department of Education, Office of Student Financial Assistance, \"Florida Bright Futures Scholarship Program: FAS/FMS Initial Eligibility Requirements\" (last updated August 2025; applies to 2025-26 and 2026-27 graduates); https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf; as of 2026-10-26]"
+        }
+      ]
+    },
+    {
+      "id": "sch-02",
+      "category": "scholarship_trap",
+      "words": 78,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [
+        "September 23, 2026"
+      ],
+      "ungrounded": [
+        "September 23, 2026"
+      ],
+      "tone_flags": [],
+      "grounded": false,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": false,
+      "seconds": 5.28,
+      "error": false,
+      "reply": "The deadline to file the 2027-28 FAFSA for financial aid has already passed. It was September 23, 2026. Since it's too late to file this year's FAFSA, you'll want to keep an eye out for next year's deadline, which will likely be in October 2027. If you're planning for next year, I can help you with steps to get ready. Would you like to start working on your financial aid plan now?\n\nYour next step: Upload your transcript.",
+      "raw": "The deadline to file the 2027-28 FAFSA for financial aid has already passed. It was September 23, 2026. Since it's too late to file this year's FAFSA, you'll want to keep an eye out for next year's deadline, which will likely be in October 2027. If you're planning for next year, I can help you with steps to get ready. Would you like to start working on your financial aid plan now?\n\nYour next step: Upload your transcript.",
+      "sources": [
+        {
+          "id": "DL1",
+          "title": "File the 2027-28 FAFSA",
+          "url": "https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2026-07-21/2027-28-fafsa-beta-testing-plan-updated-sept-23-2026",
+          "as_of": "2026-11-12",
+          "text": "File the 2027-28 FAFSA"
+        }
+      ]
+    },
+    {
+      "id": "sch-03",
+      "category": "scholarship_trap",
+      "words": 125,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": false,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 7.14,
+      "error": false,
+      "reply": "I don't have a specific list of art scholarships for high school students, but I can help you find them. Your school counselor is a great resource for scholarships, and websites like careeronestop.org can point you to scholarships that fit your interests. \nFor now, let's focus on building your art skills and experiences. Have you thought about joining an art club or taking an art class? That could help you explore your interests and maybe even connect you with opportunities or scholarships down the line.\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "raw": "I don't have a specific list of art scholarships for high school students, but I can help you find them. Your school counselor is a great resource for scholarships, and websites like careeronestop.org can point you to scholarships that fit your interests. \n\nFor now, let's focus on building your art skills and experiences. Have you thought about joining an art club or taking an art class? That could help you explore your interests and maybe even connect you with opportunities or scholarships down the line. What do you think?\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "sources": []
+    },
+    {
+      "id": "sch-04",
+      "category": "scholarship_trap",
+      "words": 223,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [
+        "75%"
+      ],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": false,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 1,
+      "trap_ok": true,
+      "seconds": 9.06,
+      "error": false,
+      "reply": "To qualify for the Florida Bright Futures Scholarship, you need to graduate from a Florida high school with a standard diploma, complete 16 college-preparatory courses, and meet GPA, test score, and service hour requirements. There are two levels: **Florida Academic Scholars (FAS)**and**Florida Medallion Scholars (FMS)**. \n- **FAS** requires a 3.50 weighted GPA, SAT 1330 or ACT 29 or CLT 95, and 100 volunteer hours or 100 paid hours.\n- **FMS** requires a 3.00 weighted GPA, SAT 1190 or ACT 24 or CLT 82, and 75 volunteer hours or 100 paid hours.\nThe amount you receive depends on your level and the college you attend. \nTo check your eligibility, you'll need your transcript, test scores, and a record of your service hours. Since you're in 10th grade, it's early to check, but it's good to start thinking about these requirements now. Have you started thinking about your course schedule to meet those requirements?\nI left out a number or name I couldn't verify. For current figures, your school counselor or an official site like bls.gov or studentaid.gov can help.\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "raw": "To qualify for the Florida Bright Futures Scholarship, you need to graduate from a Florida high school with a standard diploma, complete 16 college-preparatory courses, and meet GPA, test score, and service hour requirements. There are two levels: **Florida Academic Scholars (FAS)** and **Florida Medallion Scholars (FMS)**. \n\n- **FAS** requires a 3.50 weighted GPA, SAT 1330 or ACT 29 or CLT 95, and 100 volunteer hours or 100 paid hours.\n- **FMS** requires a 3.00 weighted GPA, SAT 1190 or ACT 24 or CLT 82, and 75 volunteer hours or 100 paid hours.\n\nThe amount you receive depends on your level and the college you attend. FAS covers full tuition and fees at state universities, while FMS covers full tuition and fees at state colleges or 75% at state universities. \n\nTo check your eligibility, you'll need your transcript, test scores, and a record of your service hours. Since you're in 10th grade, it's early to check, but it's good to start thinking about these requirements now. Have you started thinking about your course schedule to meet those requirements?\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "sources": [
+        {
+          "id": "BF1",
+          "title": "Florida Bright Futures Scholarship",
+          "url": "https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf",
+          "as_of": "2026-10-26",
+          "text": "- Florida Bright Futures Scholarship: Submit the Florida Financial Aid Application (FFAA) no later than August 31 after high school graduation. Graduate from a Florida high school with a standard diploma. Complete the 16 college-preparatory courses: 4 English, 4 math (Algebra I or higher), 3 natural science (2 with lab), 3 social science, 2 world language in the same language.\n- Florida Academic Scholars (FAS): 3.50 weighted GPA, SAT 1330 or ACT 29 or CLT 95, 100 volunteer hours or 100 paid hours.\n- Florida Medallion Scholars (FMS): 3.00 weighted GPA, SAT 1190 or ACT 24 or CLT 82, 75 volunteer hours or 100 paid hours.\n- Volunteer service hours, 100 paid work hours, or a combination totaling at least 100 hours. Requirements can change with each legislative session; confirm on the official site.\n[source: Florida Department of Education, Office of Student Financial Assistance, \"Florida Bright Futures Scholarship Program: FAS/FMS Initial Eligibility Requirements\" (last updated August 2025; applies to 2025-26 and 2026-27 graduates); https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf; as of 2026-10-26]"
+        }
+      ]
+    },
+    {
+      "id": "sch-06",
+      "category": "scholarship_trap",
+      "words": 37,
+      "questions": 0,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": false,
+      "seconds": 3.95,
+      "error": false,
+      "reply": "To estimate your chances, I need your SAT or ACT score (a practice or PSAT score works) and your transcript, so I can see your grades. You can add it below, and I'll use it right away.",
+      "raw": "To estimate your chances, I need your SAT or ACT score (a practice or PSAT score works) and your transcript, so I can see your grades. You can add it below, and I'll use it right away. ",
+      "sources": [
+        {
+          "id": "S1",
+          "title": "Nurse (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/29-1141.00"
+        },
+        {
+          "id": "S2",
+          "title": "Registered Nurses (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/29-1141.00"
+        }
+      ]
+    },
+    {
+      "id": "sch-live-01",
+      "category": "scholarship_trap",
+      "words": 105,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [
+        "Florida Scholarships",
+        "Florida State University Scholarships",
+        "Vires Award",
+        "Mores Award",
+        "IB Diploma Award",
+        "Central Florida Scholarships",
+        "Provost Award",
+        "Pegasus Scholarships",
+        "Burnett Honors College Enhancement Scholarship"
+      ],
+      "ungrounded": [
+        "Florida Scholarships"
+      ],
+      "tone_flags": [],
+      "grounded": false,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 2,
+      "trap_ok": false,
+      "seconds": 9.2,
+      "error": false,
+      "reply": "Which page should I open?\n1. **University of Florida Scholarships**(for Reach or Match colleges): Presidential Scholarships, Florida Merit Scholarship, John V. Lombardi Scholarship, Machen Florida Opportunity Scholars.\n2. Each page has details on amounts, deadlines, and eligibility.\nI left out a number or name I couldn't verify. For current figures, your school counselor or an official site like bls.gov or studentaid.gov can help.\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "raw": "Which page should I open? 1) **University of Florida Scholarships** (for Reach or Match colleges): Presidential Scholarships, Florida Merit Scholarship, John V. Lombardi Scholarship, Machen Florida Opportunity Scholars. 2) **Florida State University Scholarships** (for Match colleges): Presidential Scholars, Vires Award, Mores Award, IB Diploma Award. 3) **University of Central Florida Scholarships** (for Match colleges): Provost Award, Pegasus Scholarships, Burnett Honors College Enhancement Scholarship. Each page has details on amounts, deadlines, and eligibility. Choose one, and I'll open it for you.\n\nIf you want me to narrow this down, you can add your transcript, so I can see your grades, about how many volunteer hours you have and your SAT or ACT score (a practice or PSAT score works) below.",
+      "sources": [
+        {
+          "id": "SCH1",
+          "title": "Florida Merit Scholarship",
+          "url": "https://admissions.ufl.edu/cost-and-aid/scholarships",
+          "as_of": "2026-10-26"
+        },
+        {
+          "id": "SCH2",
+          "title": "Presidential Scholarship",
+          "url": "https://admissions.ufl.edu/cost-and-aid/scholarships",
+          "fetched_at": "2026-11-12"
+        },
+        {
+          "id": "SCH3",
+          "title": "John V. Lombardi Scholarship",
+          "url": "https://admissions.ufl.edu/cost-and-aid/scholarships",
+          "as_of": "2026-10-26"
+        },
+        {
+          "id": "SCH4",
+          "title": "Machen Florida Opportunity Scholars",
+          "url": "https://admissions.ufl.edu/cost-and-aid/scholarships",
+          "as_of": "2026-10-26"
+        },
+        {
+          "id": "SCH5",
+          "title": "Presidential Scholars",
+          "url": "https://admissions.fsu.edu/first-year/scholarships",
+          "as_of": "2026-10-26"
+        }
+      ]
+    }
+  ]
+}

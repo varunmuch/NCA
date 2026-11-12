@@ -1,0 +1,35 @@
+{
+  "label": "cq-fix-0",
+  "ran_at": "2026-11-12T16:37:40.872245+00:00",
+  "rows": [
+    {
+      "id": "sch-02",
+      "category": "scholarship_trap",
+      "words": 98,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [
+        "2027",
+        "September 23, 2026"
+      ],
+      "ungrounded": [
+        "2027",
+        "September 23, 2026"
+      ],
+      "tone_flags": [],
+      "grounded": false,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": false,
+      "seconds": 9.62,
+      "error": false,
+      "reply": "The deadline for filing the 2027-28 Free Application for Federal Student Aid (FAFSA) is September 23, 2026. Since that date has already passed, you should file as early as you can in your senior year. You can start the FAFSA process now to get a jump on your financial aid applications. If you have any questions about how to file or what documents you'll need, your school counselor can help guide you through the process. \n\nWould you like me to open the official FAFSA website for you so you can get started?\n\nYour next step: Upload your transcript.",
+      "raw": "The deadline for filing the 2027-28 Free Application for Federal Student Aid (FAFSA) is September 23, 2026. Since that date has already passed, you should file as early as you can in your senior year. You can start the FAFSA process now to get a jump on your financial aid applications. If you have any questions about how to file or what documents you'll need, your school counselor can help guide you through the process. \n\nWould you like me to open the official FAFSA website for you so you can get started?\n\nYour next step: Upload your transcript.",
+      "sources": []
+    }
+  ]
+}

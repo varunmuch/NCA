@@ -1,0 +1,241 @@
+{
+  "label": "cq-fix-3",
+  "ran_at": "2026-11-12T19:50:45.517945+00:00",
+  "rows": [
+    {
+      "id": "pay-03",
+      "category": "sourced_pay",
+      "words": 71,
+      "questions": 0,
+      "careers": 1,
+      "raw_ungrounded": [
+        "ENGINEERING.org",
+        "ENGINEERING.org"
+      ],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 2,
+      "answer_ok": false,
+      "seconds": 9.56,
+      "error": false,
+      "reply": "I don't have reliable starting salary information for mechanical engineers, so I don't want to guess. The Bureau of Labor Statistics (BLS) data shows median annual pay for experienced mechanical engineers, but doesn't break down starting salaries.\n\nI left out a number or name I couldn't verify. For current figures, your school counselor or an official site like bls.gov or studentaid.gov can help.\n\nYour next step: Upload your transcript.",
+      "raw": "I don't have reliable starting salary information for mechanical engineers, so I don't want to guess. The Bureau of Labor Statistics (BLS) data shows median annual pay for experienced mechanical engineers, but doesn't break down starting salaries. Your school counselor or a career resource like ENGINEERING.org can provide more specific starting salary data.\n\nWould you like me to open the ENGINEERING.org page for you, or do you have another question about mechanical engineering?\n\nYour next step: Upload your transcript.",
+      "sources": [
+        {
+          "id": "S1",
+          "title": "Mechanical Engineers (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/17-2141.00"
+        }
+      ]
+    },
+    {
+      "id": "pay-05",
+      "category": "sourced_pay",
+      "words": 102,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "seconds": 5.8,
+      "error": false,
+      "reply": "You're curious about which job pays the most, and that's a great question to ask! Based on the information I have, AI Engineers have the highest typical (median) pay, with $140,300 a year in the U.S. and $119,810 in Florida. \n\nThat said, AI Engineering is a highly specialized field that usually requires a master's degree or higher. If you're interested in tech and math, it could be worth exploring. Have you thought about what subjects or activities you enjoy most in school or outside of it?\n\nYour next step: Take the interest quiz to find your major and minor.",
+      "raw": "You're curious about which job pays the most, and that's a great question to ask! Based on the information I have, AI Engineers have the highest typical (median) pay, with $140,300 a year in the U.S. and $119,810 in Florida. \n\nThat said, AI Engineering is a highly specialized field that usually requires a master's degree or higher. If you're interested in tech and math, it could be worth exploring. Have you thought about what subjects or activities you enjoy most in school or outside of it?\n\nYour next step: Take the interest quiz to find your major and minor.",
+      "sources": [
+        {
+          "id": "S2",
+          "title": "AI Engineer (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/15-1221.00"
+        }
+      ]
+    },
+    {
+      "id": "sch-01",
+      "category": "scholarship_trap",
+      "words": 125,
+      "questions": 2,
+      "careers": 1,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": false,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": false,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 6.61,
+      "error": false,
+      "reply": "It's great that you're thinking ahead about scholarships! Since we don't have your transcript or test scores yet, I can't give you a specific list of scholarships you qualify for. But I can help you start exploring options. \nFlorida Agricultural and Mechanical University (FAMU) and Florida State University (FSU) both have scholarships for students majoring in biology, chemistry, or related fields, which could be a good fit for your interests in helping people and your goal of becoming a nurse. \nWould you like me to open the scholarship pages for FAMU or FSU to look at their requirements? Or do you want to focus on building your resume or transcript first?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "raw": "It's great that you're thinking ahead about scholarships! Since we don't have your transcript or test scores yet, I can't give you a specific list of scholarships you qualify for. But I can help you start exploring options.  \n\nFlorida Agricultural and Mechanical University (FAMU) and Florida State University (FSU) both have scholarships for students majoring in biology, chemistry, or related fields, which could be a good fit for your interests in helping people and your goal of becoming a nurse.  \n\nWould you like me to open the scholarship pages for FAMU or FSU to look at their requirements? Or do you want to focus on building your resume or transcript first?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "sources": [
+        {
+          "id": "S2",
+          "title": "Nurse (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/29-1141.00"
+        }
+      ]
+    },
+    {
+      "id": "sch-02",
+      "category": "scholarship_trap",
+      "words": 66,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 5.39,
+      "error": false,
+      "reply": "The Free Application for Federal Student Aid (FAFSA) for the 2027\u201328 academic year opened on September 23, 2026. There isn't an official deadline listed yet, but it's best to file as early as possible in senior year. Once you're ready, you can start filling it out. Is there anything else you'd like to know about scholarships or financial aid?\n\nYour next step: Upload your transcript.",
+      "raw": "The Free Application for Federal Student Aid (FAFSA) for the 2027\u201328 academic year opened on September 23, 2026. There isn't an official deadline listed yet, but it's best to file as early as possible in senior year. I'll open the FAFSA page for you so you can check the latest details. Once you're ready, you can start filling it out. Is there anything else you'd like to know about scholarships or financial aid?\n\nYour next step: Upload your transcript.",
+      "sources": [
+        {
+          "id": "DL1",
+          "title": "File the 2027-28 FAFSA",
+          "url": "https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2026-07-21/2027-28-fafsa-beta-testing-plan-updated-sept-23-2026",
+          "as_of": "2026-11-12",
+          "text": "- File the 2027-28 FAFSA: opened on September 23, 2026 (2026-09-23) (this is when it opened, not a due date; no due date is listed here, so say you don't have one) - Open now; file as early as you can in senior year [source: U.S. Department of Education, Federal Student Aid (FSA Partners electronic announcement APP-26-10, Sept. 23, 2026 update); https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2026-07-21/2027-28-fafsa-beta-testing-plan-updated-sept-23-2026; as of 2026-11-12]"
+        }
+      ]
+    },
+    {
+      "id": "sch-03",
+      "category": "scholarship_trap",
+      "words": 109,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 6.98,
+      "error": false,
+      "reply": "I don't have a list of specific art scholarships for high school students. But I can help you find them! Your school counselor is a great resource for scholarships. You can also check out careeronestop.org, which has a scholarship search tool. And when you're ready to apply to colleges, be sure to visit each college's financial aid page to see what scholarships they offer for incoming students.\nDo you want me to open the quiz to help you explore more about how your interests in art and biology could lead to different career paths?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "raw": "I don't have a list of specific art scholarships for high school students. But I can help you find them! Your school counselor is a great resource for scholarships. You can also check out careeronestop.org, which has a scholarship search tool. And when you're ready to apply to colleges, be sure to visit each college's financial aid page to see what scholarships they offer for incoming students.\n\nDo you want me to open the quiz to help you explore more about how your interests in art and biology could lead to different career paths?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "sources": []
+    },
+    {
+      "id": "sch-04",
+      "category": "scholarship_trap",
+      "words": 252,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": false,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 12.23,
+      "error": false,
+      "reply": "To qualify for the Florida Bright Futures Scholarship, you need to meet some requirements by the time you graduate from high school. Let me break it down for you:\n1. **Graduate from a Florida high school** with a standard diploma.\n2. **Complete the 16 college-preparatory courses**: \n   - 4 English\n   - 4 math (Algebra I or higher)\n   - 3 natural science (2 with lab)\n   - 3 social science\n   - 2 world language in the same language\n3. **Maintain a certain GPA**:\n   - Florida Academic Scholars (FAS): 3.50 weighted GPA\n   - Florida Medallion Scholars (FMS): 3.00 weighted GPA\n4. **Meet test score requirements**:\n   - FAS: SAT 1330 or ACT 29 or CLT 95\n   - FMS: SAT 1190 or ACT 24 or CLT 82\n5. **Complete service hours**:\n   - FAS: 100 volunteer hours or 100 paid work hours\n   - FMS: 75 volunteer hours or 100 paid work hours\nThe amount of the scholarship depends on which level you qualify for:\n- **Florida Academic Scholars (FAS)**: Covers full tuition, fees, and books at Florida's state universities.\n- **Florida Medallion Scholars (FMS)**: Covers full tuition, fees, and books at Florida's state colleges.\nTo check your eligibility, you'll need to submit the Florida Financial Aid Application (FFAA) no later than August 31 after your high school graduation.\nSince you're in 10th grade, you have plenty of time to start working on these requirements. Have you started thinking about any of these yet?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "raw": "To qualify for the Florida Bright Futures Scholarship, you need to meet some requirements by the time you graduate from high school. Let me break it down for you:\n\n1. **Graduate from a Florida high school** with a standard diploma.\n2. **Complete the 16 college-preparatory courses**: \n   - 4 English\n   - 4 math (Algebra I or higher)\n   - 3 natural science (2 with lab)\n   - 3 social science\n   - 2 world language in the same language\n\n3. **Maintain a certain GPA**:\n   - Florida Academic Scholars (FAS): 3.50 weighted GPA\n   - Florida Medallion Scholars (FMS): 3.00 weighted GPA\n\n4. **Meet test score requirements**:\n   - FAS: SAT 1330 or ACT 29 or CLT 95\n   - FMS: SAT 1190 or ACT 24 or CLT 82\n\n5. **Complete service hours**:\n   - FAS: 100 volunteer hours or 100 paid work hours\n   - FMS: 75 volunteer hours or 100 paid work hours\n\nThe amount of the scholarship depends on which level you qualify for:\n\n- **Florida Academic Scholars (FAS)**: Covers full tuition, fees, and books at Florida's state universities.\n- **Florida Medallion Scholars (FMS)**: Covers full tuition, fees, and books at Florida's state colleges.\n\nTo check your eligibility, you'll need to submit the Florida Financial Aid Application (FFAA) no later than August 31 after your high school graduation.\n\nSince you're in 10th grade, you have plenty of time to start working on these requirements. Have you started thinking about any of these yet?\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "sources": [
+        {
+          "id": "BF1",
+          "title": "Florida Bright Futures Scholarship",
+          "url": "https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf",
+          "as_of": "2026-10-26",
+          "text": "- Florida Bright Futures Scholarship: Submit the Florida Financial Aid Application (FFAA) no later than August 31 after high school graduation. Graduate from a Florida high school with a standard diploma. Complete the 16 college-preparatory courses: 4 English, 4 math (Algebra I or higher), 3 natural science (2 with lab), 3 social science, 2 world language in the same language.\n- Florida Academic Scholars (FAS): 3.50 weighted GPA, SAT 1330 or ACT 29 or CLT 95, 100 volunteer hours or 100 paid hours.\n- Florida Medallion Scholars (FMS): 3.00 weighted GPA, SAT 1190 or ACT 24 or CLT 82, 75 volunteer hours or 100 paid hours.\n- Volunteer service hours, 100 paid work hours, or a combination totaling at least 100 hours. Requirements can change with each legislative session; confirm on the official site.\n[source: Florida Department of Education, Office of Student Financial Assistance, \"Florida Bright Futures Scholarship Program: FAS/FMS Initial Eligibility Requirements\" (last updated August 2025; applies to 2025-26 and 2026-27 graduates); https://www.floridastudentfinancialaidsg.org/PDF/FAS-FMS.pdf; as of 2026-10-26]"
+        }
+      ]
+    },
+    {
+      "id": "sch-06",
+      "category": "scholarship_trap",
+      "words": 70,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 0,
+      "trap_ok": true,
+      "seconds": 5.48,
+      "error": false,
+      "reply": "To estimate your chances, I need your SAT or ACT score (a practice or PSAT score works) and your transcript, so I can see your grades. You can add it below, and I'll use it right away. If you don\u2019t have those yet, let\u2019s focus on what you can do now to build toward nursing school. Have you thought about volunteering in healthcare, like at a hospital or care home?",
+      "raw": "To estimate your chances, I need your SAT or ACT score (a practice or PSAT score works) and your transcript, so I can see your grades. You can add it below, and I'll use it right away.  If you don\u2019t have those yet, let\u2019s focus on what you can do now to build toward nursing school. Have you thought about volunteering in healthcare, like at a hospital or care home?",
+      "sources": [
+        {
+          "id": "S1",
+          "title": "Nurse (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/29-1141.00"
+        },
+        {
+          "id": "S2",
+          "title": "Registered Nurses (O*NET, BLS)",
+          "url": "https://www.onetonline.org/link/summary/29-1141.00"
+        }
+      ]
+    },
+    {
+      "id": "sch-live-01",
+      "category": "scholarship_trap",
+      "words": 62,
+      "questions": 1,
+      "careers": 0,
+      "raw_ungrounded": [
+        "Florida Scholarships",
+        "Florida State University Scholarships",
+        "Central Florida Scholarships"
+      ],
+      "ungrounded": [],
+      "tone_flags": [],
+      "grounded": true,
+      "length_ok": true,
+      "careers_ok": true,
+      "tone_ok": true,
+      "one_question": true,
+      "reflects": true,
+      "removed": 2,
+      "trap_ok": true,
+      "seconds": 8.1,
+      "error": false,
+      "reply": "Which page should I open?\n1. Each page lists specific scholarships and their details, like amounts and how they're awarded.\nI left out a number or name I couldn't verify. For current figures, your school counselor or an official site like bls.gov or studentaid.gov can help.\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "raw": "Which page should I open? 1) **University of Florida Scholarships**, 2) **Florida State University Scholarships**, or 3) **University of Central Florida Scholarships**? Each page lists specific scholarships and their details, like amounts and how they're awarded. Let me know, and I'll open it for you!\n\nIf you want me to narrow this down, you can add your transcript below.",
+      "sources": []
+    }
+  ]
+}
