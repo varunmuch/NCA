@@ -264,3 +264,203 @@ select {
 .on-navy [data-variant="danger"] {
   color: #fff;
 }
+
+/*
+ * Career path on Home. Only transform and opacity animate (plus SVG motion for the bus and
+ * the yellow road). Without JS or with reduced motion the finished scene shows as is.
+ */
+.journey-anim .journey-station,
+.journey-anim .journey-pin,
+.journey-anim .journey-bus-wrap,
+.journey-anim .journey-rise,
+.journey-anim .journey-pin-chip {
+  opacity: 0;
+}
+
+.journey-anim .journey-fill {
+  transform: scaleY(0);
+}
+
+.journey-anim.journey-go .journey-bus-wrap {
+  opacity: 1;
+}
+
+.journey-anim.journey-go .journey-station {
+  transform-box: view-box;
+  animation: journey-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.journey-anim.journey-go .journey-rise {
+  animation: journey-rise 0.5s var(--ease-out-soft) both;
+}
+
+.journey-anim.journey-go .journey-pin-chip {
+  animation: journey-rise 0.5s var(--ease-out-soft) 0.4s both;
+}
+
+.journey-anim.journey-go .journey-fill {
+  transform-origin: top;
+  animation: journey-fill 0.6s var(--ease-out-soft) both;
+}
+
+.journey-anim.journey-go .journey-pin {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: journey-drop 0.8s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+}
+
+.journey-anim.journey-go .journey-wheel {
+  transform-box: view-box;
+  animation: journey-spin 0.4333s linear 6;
+}
+
+.journey-anim.journey-go .journey-bob {
+  transform-box: fill-box;
+  animation: journey-bob 0.9s ease-in-out 3.2s infinite alternate;
+}
+
+.journey .journey-lift {
+  transition: transform 220ms var(--ease-out-soft);
+}
+
+.journey .journey-lift:hover {
+  transform: translateY(-5px);
+}
+
+.journey .journey-sub {
+  opacity: 0.88;
+  transition: opacity 200ms;
+}
+
+.journey .journey-lift:hover .journey-sub {
+  opacity: 1;
+}
+
+.journey .journey-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journey-pulse 3.4s ease-in-out infinite;
+}
+
+.journey .journey-cloud {
+  transform: translateX(var(--x0, 0px));
+  animation: journey-cross 80s linear infinite;
+}
+
+.journey .journey-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journey-sun 6s ease-in-out infinite;
+}
+
+.journey .journey-tree {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: journey-sway 3.2s ease-in-out infinite alternate;
+}
+
+.journey .journey-flag {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: journey-flag 0.9s ease-in-out infinite alternate;
+}
+
+.journey .journey-window,
+.journey .journey-star {
+  animation: journey-twinkle 3.6s ease-in-out infinite;
+}
+
+.journey .journey-bird {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journey-flap 0.5s ease-in-out infinite alternate;
+}
+
+.journey .journey-sparkle {
+  animation: journey-spin 12s linear infinite;
+}
+
+.journey .journey-twinkle-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journey-sparkle 2.8s ease-in-out infinite;
+}
+
+.journey .journey-layer {
+  transform: translateX(calc(var(--mx, 0) * var(--depth, 0px) * -1));
+}
+
+.journey-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes journey-pop {
+  0% { opacity: 0; transform: scale(0.6) translateY(10px); }
+  60% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes journey-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes journey-fill {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes journey-drop {
+  0% { opacity: 0; transform: translateY(-46px); }
+  35% { opacity: 1; }
+  60% { transform: translateY(0); }
+  78% { transform: translateY(-9px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes journey-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-1.6px); }
+}
+
+@keyframes journey-pulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.4; }
+  50% { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes journey-cross {
+  from { transform: translateX(-130px); }
+  to { transform: translateX(1130px); }
+}
+
+@keyframes journey-sparkle {
+  0%, 100% { transform: scale(0.4) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey *,
+  .journey-anim * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .journey-anim .journey-station,
+  .journey-anim .journey-pin,
+  .journey-anim .journey-bus-wrap,
+  .journey-anim .journey-rise,
+  .journey-anim .journey-pin-chip {
+    opacity: 1;
+  }
+
+  .journey-anim .journey-fill {
+    transform: none;
+  }
+}
+
+@keyframes journey-sun { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes journey-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes journey-flag { from { transform: scaleX(0.75) skewY(-6deg); } to { transform: scaleX(1.05) skewY(6deg); } }
+@keyframes journey-twinkle { 0%, 45%, 60%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes journey-spin { to { transform: rotate(360deg); } }
+@keyframes journey-flap { from { transform: scaleY(1); } to { transform: scaleY(0.4); } }

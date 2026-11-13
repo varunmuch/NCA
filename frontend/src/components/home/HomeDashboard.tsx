@@ -7,6 +7,7 @@ import { ArrowRight, Target, Zap } from "lucide-react";
 import { timeAgo } from "@/lib/format";
 import type { HomeSummary } from "@/types/cie";
 
+import { CareerJourney } from "./CareerJourney";
 import { NextStepCard } from "./NextStepCard";
 import { AgentActivity } from "./AgentActivity";
 import { ProgressStepper } from "./ProgressStepper";
@@ -98,6 +99,7 @@ export function HomeDashboard({ home }: { home: HomeSummary }) {
     <div className="mx-auto max-w-3xl space-y-6">
       <Greeting home={home} />
       <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
+      {home.journey && <CareerJourney journey={home.journey} />}
       {home.next_step.id !== "setup:quick_quiz" && (
         <Link
           href="/quick-quiz"
