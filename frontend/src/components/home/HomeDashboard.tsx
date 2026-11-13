@@ -83,10 +83,10 @@ function ContinueList({ home }: { home: HomeSummary }) {
   );
 }
 
-/** The school photo at its own proportions (738 x 415), never cropped or stretched. */
+/** The school photo as a wide, short banner: scaled evenly (never stretched), trimmed top and bottom so the road below stays in view. */
 function SchoolBanner() {
   return (
-    <div className="relative aspect-[738/415] w-full overflow-hidden rounded-[var(--radius-card)] border border-line">
+    <div className="relative aspect-[5/2] w-full overflow-hidden rounded-[var(--radius-card)] border border-line sm:aspect-[16/5]">
       <Image
         src="/brand/neocity-academy-building.jpg"
         alt="The NeoCity Academy building in Kissimmee, Florida"
@@ -94,7 +94,7 @@ function SchoolBanner() {
         sizes="(min-width: 1024px) 1024px, 100vw"
         loading="eager"
         fetchPriority="high"
-        className="object-cover"
+        className="object-cover object-[50%_45%]"
       />
     </div>
   );
