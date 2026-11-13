@@ -25,17 +25,6 @@ function greeting() {
 function Greeting({ home }: { home: HomeSummary }) {
   return (
     <header>
-      <div className="relative mb-5 h-36 overflow-hidden rounded-[var(--radius-card)] border border-line sm:h-52">
-        <Image
-          src="/brand/neocity-academy-building.jpg"
-          alt="The NeoCity Academy building in Kissimmee, Florida"
-          fill
-          sizes="(min-width: 1024px) 960px, 100vw"
-          loading="eager"
-          fetchPriority="high"
-          className="object-cover object-[50%_45%]"
-        />
-      </div>
       <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2.25rem]">
         {greeting()}
         {home.name ? `, ${home.name}` : ""}.
@@ -94,24 +83,47 @@ function ContinueList({ home }: { home: HomeSummary }) {
   );
 }
 
+/** The school photo at its own proportions (738 x 415), never cropped or stretched. */
+function SchoolBanner() {
+  return (
+    <div className="relative aspect-[738/415] w-full overflow-hidden rounded-[var(--radius-card)] border border-line">
+      <Image
+        src="/brand/neocity-academy-building.jpg"
+        alt="The NeoCity Academy building in Kissimmee, Florida"
+        fill
+        sizes="(min-width: 1024px) 1024px, 100vw"
+        loading="eager"
+        fetchPriority="high"
+        className="object-cover"
+      />
+    </div>
+  );
+}
+
 export function HomeDashboard({ home }: { home: HomeSummary }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Greeting home={home} />
-      <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
-      {home.journey && <CareerJourney journey={home.journey} />}
-      {home.next_step.id !== "setup:quick_quiz" && (
-        <Link
-          href="/quick-quiz"
-          className="flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-[15px] font-semibold text-ink hover:border-primary/40 hover:bg-primary-softer"
-        >
-          <Zap aria-hidden className="size-4 text-primary" /> Find 3 careers in 2 minutes
-          <ArrowRight aria-hidden className="ml-auto size-4 text-ink-soft" />
-        </Link>
-      )}
-      <ProgressStepper home={home} />
-      <AgentActivity />
-      <ContinueList home={home} />
+    <div className="space-y-6">
+      {/* Wide top: the school photo, then the career path road right below it. */}
+      <div className="mx-auto max-w-5xl space-y-6">
+        <SchoolBanner />
+        {home.journey && <CareerJourney journey={home.journey} />}
+      </div>
+      <div className="mx-auto max-w-3xl space-y-6">
+        <Greeting home={home} />
+        <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
+        {home.next_step.id !== "setup:quick_quiz" && (
+          <Link
+            href="/quick-quiz"
+            className="flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-[15px] font-semibold text-ink hover:border-primary/40 hover:bg-primary-softer"
+          >
+            <Zap aria-hidden className="size-4 text-primary" /> Find 3 careers in 2 minutes
+            <ArrowRight aria-hidden className="ml-auto size-4 text-ink-soft" />
+          </Link>
+        )}
+        <ProgressStepper home={home} />
+        <AgentActivity />
+        <ContinueList home={home} />
+      </div>
     </div>
   );
 }
