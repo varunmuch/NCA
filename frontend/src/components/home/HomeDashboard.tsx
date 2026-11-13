@@ -8,6 +8,8 @@ import { timeAgo } from "@/lib/format";
 import type { HomeSummary } from "@/types/cie";
 
 import { CareerJourney } from "./CareerJourney";
+import { TrackPrompt } from "@/components/track/TrackPrompt";
+
 import { NextStepCard } from "./NextStepCard";
 import { AgentActivity } from "./AgentActivity";
 import { ProgressStepper } from "./ProgressStepper";
@@ -20,23 +22,6 @@ function greeting() {
   }
 
   return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-function Greeting({ home }: { home: HomeSummary }) {
-  return (
-    <header>
-      <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2.25rem]">
-        {greeting()}
-        {home.name ? `, ${home.name}` : ""}.
-      </h1>
-      <p className="mt-1 text-ink-muted">Every career starts with one small step. Here&apos;s yours.</p>
-      {home.journey?.goal && (
-        <p data-testid="home-goal" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-softer px-3 py-1 text-sm font-semibold text-accent-ink">
-          <Target aria-hidden className="size-4" /> Your goal: {home.journey.goal}
-        </p>
-      )}
-    </header>
-  );
 }
 
 function ContinueList({ home }: { home: HomeSummary }) {
@@ -83,10 +68,13 @@ function ContinueList({ home }: { home: HomeSummary }) {
   );
 }
 
-/** The school photo as a wide, short banner: scaled evenly (never stretched), trimmed top and bottom so the road below stays in view. */
-function SchoolBanner() {
+/**
+ * The greeting sits on the school photo: a wide, short banner, scaled evenly (never stretched) and trimmed
+ * top and bottom. A dark fade at the bottom keeps the white text readable on any part of the photo.
+ */
+function SchoolBanner({ home }: { home: HomeSummary }) {
   return (
-    <div className="relative aspect-[5/2] w-full overflow-hidden rounded-[var(--radius-card)] border border-line sm:aspect-[16/5]">
+    <header className="relative flex min-h-48 w-full items-end overflow-hidden rounded-[var(--radius-card)] border border-line sm:aspect-[16/5] sm:min-h-0">
       <Image
         src="/brand/neocity-academy-building.jpg"
         alt="The NeoCity Academy building in Kissimmee, Florida"
@@ -96,21 +84,34 @@ function SchoolBanner() {
         fetchPriority="high"
         className="object-cover object-[50%_45%]"
       />
-    </div>
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/0" />
+      <div className="relative w-full p-5 sm:p-7">
+        <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)] sm:text-[2.25rem]">
+          {greeting()}
+          {home.name ? `, ${home.name}` : ""}.
+        </h1>
+        <p className="mt-1 text-white/90 [text-shadow:0_1px_6px_rgb(0_0_0/0.5)]">Every career starts with one small step. Here&apos;s yours.</p>
+        {home.journey?.goal && (
+          <p data-testid="home-goal" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-[#17171c]">
+            <Target aria-hidden className="size-4" /> Your goal: {home.journey.goal}
+          </p>
+        )}
+      </div>
+    </header>
   );
 }
 
 export function HomeDashboard({ home }: { home: HomeSummary }) {
   return (
     <div className="space-y-6">
-      {/* Wide top: the school photo, then the career path road right below it. */}
+      {/* In order: the greeting on the school photo, the career path road, then the next step. */}
       <div className="mx-auto max-w-5xl space-y-6">
-        <SchoolBanner />
+        <SchoolBanner home={home} />
         {home.journey && <CareerJourney journey={home.journey} />}
+        <TrackPrompt />
+        <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
       </div>
       <div className="mx-auto max-w-3xl space-y-6">
-        <Greeting home={home} />
-        <NextStepCard primary={home.next_step} alternatives={home.next_step_alternatives} />
         {home.next_step.id !== "setup:quick_quiz" && (
           <Link
             href="/quick-quiz"
