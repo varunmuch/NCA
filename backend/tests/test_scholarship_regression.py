@@ -72,3 +72,20 @@ def test_validated_sources_keep_as_of():
     out = counselor_service._validate_output({"reply": "Hi.", "source_ids": ["S1"]}, "hi", [], sources=[source])
 
     assert out["sources"][0]["as_of"] == "2026-10-21"
+
+
+def test_unclosed_link_never_swallows_crisis_help():
+    """An unclosed link before the crisis help can't eat it: links never span lines and safety lines are skipped."""
+    from app.services import grounding, safety
+
+    help_text = safety.missing_help("i want to die", "", care=True)
+    reply = "You can read more on [this page](" + help_text
+    out = grounding.neutralize_links(reply)
+    assert "988" in out and out.endswith(help_text.strip().split("\n")[-1])
+
+
+def test_nested_paren_target_leaves_no_stray_bracket():
+    from app.services import grounding
+
+    out = grounding.neutralize_links("See [this](javascript:alert(1)) now.")
+    assert out == "See this now."

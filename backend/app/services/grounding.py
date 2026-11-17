@@ -296,7 +296,8 @@ def ground_reply(
 
 # ---- links ----------------------------------------------------------------------------------------
 
-MD_LINK = re.compile(r"!?\[([^\]\n]{0,200})\]\(\s*([^)\s]*)[^)]*\)")
+# One line only (never runs across a newline), one level of nested parentheses in the target.
+MD_LINK = re.compile(r"!?\[([^\]\n]{0,200})\]\([ \t]*((?:[^()\s]|\([^()\s]*\))*)[^)\n]*\)")
 
 
 def neutralize_links(reply: str) -> str:
@@ -315,7 +316,8 @@ def neutralize_links(reply: str) -> str:
 
         return label
 
-    return MD_LINK.sub(swap, reply or "")
+    # A line with crisis or safety help is never touched, so a broken link can't swallow it.
+    return "\n".join(line if SAFETY.search(line) else MD_LINK.sub(swap, line) for line in (reply or "").split("\n"))
 
 
 # ---- whole-sentence edits and clean-up ------------------------------------------------------------
