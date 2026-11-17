@@ -6,6 +6,7 @@ import { PlanTabs } from "@/components/plan/PlanTabs";
 import { Badge, PageHeader } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import { fetchAsStudent, getStudent } from "@/lib/student-session";
+import { TrackPrompt } from "@/components/track/TrackPrompt";
 import { PlanGuide } from "@/components/plan/PlanGuide";
 import type { PlanDetail, PlanSummary } from "@/types/cie";
 
@@ -105,6 +106,8 @@ export default async function PlansPage({
         title={lineages.length ? "Your plans" : "Let's build your plan"}
         description="One plan built from your grades, resume and interests: what to study, where to apply, how to pay for it, and what to do this month."
       />
+
+      <TrackPrompt prompt={false} />
 
       {guide && <PlanGuide plan={guide} />}
 

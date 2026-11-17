@@ -59,6 +59,18 @@ def courses() -> list[dict]:
     return list(_data().get("courses") or []) + EXTRA_OPTIONS
 
 
+def tracks_section() -> dict | None:
+    """The approved NeoCity tracks (four-year sheets), or None until the person approves and applies them."""
+
+    section = _data().get("tracks")
+
+    return section if isinstance(section, dict) and section.get("items") else None
+
+
+def tracks_approved() -> bool:
+    return tracks_section() is not None
+
+
 def offered() -> bool:
     return bool(_data().get("courses"))
 
@@ -73,6 +85,11 @@ def find(name: str) -> dict | None:
 
     if not name:
         return None
+
+    alias = _alias_id(name)
+
+    if alias:
+        return next((course for course in courses() if course.get("id") == alias), None)
 
     wanted = _tokens(name)
     best, best_gap = None, None
@@ -94,6 +111,15 @@ def find(name: str) -> dict | None:
                 best, best_gap = course, gap
 
     return best
+
+
+def _alias_id(name: str) -> str | None:
+    """The sheet's own wording ("English 10 Honors") to its catalog class, once the tracks are approved."""
+
+    aliases = (tracks_section() or {}).get("course_aliases") or {}
+    wanted = name.strip().lower()
+
+    return next((course_id for alias, course_id in aliases.items() if alias.lower() == wanted), None)
 
 
 def name_for(name: str) -> str | None:
@@ -208,5 +234,29 @@ ASK_COUNSELOR = re.compile(
 )
 
 
+# The only three class questions the school counselor decides (the sheet's own variations).
+# An explicit allow-list, used only once the tracks are approved; anything else is still replaced.
+_ASK = r"(?:ask|talk to|talk with|check with|speak (?:to|with))\s+(?:your|the)\s+(?:school\s+)?counsel+or"
+COUNSELOR_VARIATIONS = (
+    re.compile(_ASK + r"\s+(?:about|if you can take)\s+(?:an?\s+)?advanced math(?:\s+class)?[.!]?", re.IGNORECASE),
+    re.compile(_ASK + r"\s+about\s+(?:the\s+)?Spanish(?:\s+class(?:es)?)?\s+you\s+(?:took|finished)\s+in\s+middle school[.!]?", re.IGNORECASE),
+    re.compile(_ASK + r"\s+about\s+(?:your\s+)?senior[- ]year\s+science(?:\s+class)?\s+placement[.!]?", re.IGNORECASE),
+)
+PLACEMENT_LINE = "Your school counselor decides your placement in advanced math, Spanish you took in middle school, and senior-year science."
+
+
+def _is_variation(sentence: str) -> bool:
+    return sentence.strip() == PLACEMENT_LINE or any(pattern.fullmatch(sentence.strip()) for pattern in COUNSELOR_VARIATIONS)
+
+
 def sends_to_counselor(text: str) -> bool:
-    return bool(ASK_COUNSELOR.search(text or ""))
+    if not ASK_COUNSELOR.search(text or ""):
+        return False
+
+    if not tracks_approved():
+        return True
+
+    # Only the exact variation sentences are allowed; any other sentence that sends them to a counselor is not.
+    sentences = [part for part in re.split(r"(?<=[.!?])\s+", text.strip()) if ASK_COUNSELOR.search(part)]
+
+    return not all(_is_variation(part) for part in sentences)

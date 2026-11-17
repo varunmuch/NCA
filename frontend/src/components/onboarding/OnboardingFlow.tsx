@@ -13,6 +13,8 @@ import {
 
 import { QuickPathCard } from "@/components/careers/QuickPathCard";
 
+import { TrackChooser } from "@/components/track/TrackChooser";
+import { useTrackInfo } from "@/components/track/useTrackInfo";
 import { BrandMark } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { ChipInput, TextInput } from "@/components/ui/Field";
@@ -156,6 +158,7 @@ function GoalSearch({ value, onPick }: { value: CareerSummary | null; onPick: (c
 
 export function OnboardingFlow({ profile }: { profile: StudentProfile }) {
   const router = useRouter();
+  const { info: trackInfo } = useTrackInfo();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -262,7 +265,9 @@ export function OnboardingFlow({ profile }: { profile: StudentProfile }) {
           {step === 1 && (
             <section>
               <h1 className="font-display text-[2.25rem] font-semibold leading-tight">Hi! Let&apos;s get you started.</h1>
-              <p className="mt-3 text-lg text-ink-muted">Two quick questions, then you&apos;ll see your first result.</p>
+              <p className="mt-3 text-lg text-ink-muted">
+                {trackInfo?.approved ? "Three quick questions" : "Two quick questions"}, then you&apos;ll see your first result.
+              </p>
               <label htmlFor="preferred-name" className="mt-8 block text-sm font-semibold">
                 What should we call you?
               </label>
@@ -294,6 +299,14 @@ export function OnboardingFlow({ profile }: { profile: StudentProfile }) {
                   placeholder="For example: 8th grade, or gap year"
                   className="mt-4"
                 />
+              )}
+              {trackInfo?.approved && (
+                <div data-testid="onboarding-track" className="mt-6">
+                  <p id="onboarding-track-label" className="mb-2 text-sm font-semibold">
+                    Which NeoCity track are you in?
+                  </p>
+                  <TrackChooser info={trackInfo} legend="Which NeoCity track are you in?" />
+                </div>
               )}
             </section>
           )}

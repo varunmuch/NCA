@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ChanceBadge, ScholarshipsToggle } from "@/components/college/CollegeList";
 
 import { AskButton } from "./SimplePlan";
+import { TrackCitationLine } from "@/components/track/TrackYear";
 import type { Pathway } from "@/types/cie";
 
 function dollars(value: number) {
@@ -86,6 +87,7 @@ export function PlanPathway({ pathway, only, bare = false }: { pathway: Pathway;
                               <Tag key={cert} tone="plain">Earns {cert}</Tag>
                             ))}
                           </div>
+                          {course.citation && <TrackCitationLine citation={course.citation} className="mt-1.5" />}
                           {course.description && <p className="mt-1.5 text-sm leading-relaxed text-ink">{course.description}</p>}
                           {course.why && (
                             <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">

@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, plan_service, record_updates, records_invite, safety, scholarship_lookup, school_courses, service_hours, student_record, text_clean, unstuck
+from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, plan_service, record_updates, records_invite, safety, scholarship_lookup, service_hours, student_record, text_clean, track_check, tracks, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -374,6 +374,7 @@ def _validate_output(
     allow: str | None = "",
     career_facts: dict | None = None,
     actions: list[dict] | None = None,
+    track_scope: dict | None = None,
 ) -> dict:
     """
     Check everything the model proposed. With a corpus (the streamed chat
@@ -404,6 +405,10 @@ def _validate_output(
 
         if actions is not None:
             reply = grounding.check_action_claims(reply, actions)
+
+        # NeoCity class names and track talk match the student's sheet (never passed on a care turn).
+        if track_scope is not None:
+            reply = track_check.check_text(reply, track_scope)
 
         # Never hand back an empty reply after sentences were removed.
         if not reply.strip():
@@ -490,7 +495,7 @@ def counselor_messages(context: dict, student_name: str) -> list[dict]:
         + "\n\n## Community service places near NeoCity (suggest these by name for service hours)\n"
         + service_hours.places_text()
         + "\n\n## School classes (NeoCity Academy offers exactly these)\n"
-        + school_courses.catalog_text(with_description=True)
+        + tracks.catalog_text(context.get("track_scope"), with_description=True)
         + "\n\n## Sources (career facts you may state; nothing else is verified)\n"
         + (context.get("sources_text") or "(none)")
         + _career_page_note(context.get("career_page"))
@@ -1089,7 +1094,7 @@ async def _turn_events(
     if not care:
         yield _progress("memory")
 
-    context = await build_context(student_id, conversation, text, memory=True)
+    context = await (build_context(student_id, conversation, text, memory=True, track=False) if care else build_context(student_id, conversation, text, memory=True))
     timer.lap("context")
 
     # Scholarship questions read the official pages live (never on a care turn; takes college ids only).
@@ -1250,6 +1255,7 @@ async def _turn_events(
                 allow=None if care else "",
                 career_facts=None if care else career_catalog.turn_career_facts(context.get("sources") or []),
                 actions=None if care else [*agent_actions, *({"kind": "record_update"} for _ in record_changes)],
+                track_scope=None if care else context.get("track_scope"),
                 # Discover before recommending: no cards until we know enough,
                 # unless the student asked about a specific career.
                 allow_careers=not care
@@ -1258,6 +1264,9 @@ async def _turn_events(
                     or bool(careers_in_reply(text))
                 ),
             )
+
+            if not care and track_check.names_sheet_class(output["reply"], context.get("track_scope")):
+                output["sources"] = [*output.get("sources", []), {"id": "track-sheet", "title": tracks.citation_text(), **tracks.citation()}]
 
             unknown = []
 
@@ -1313,7 +1322,8 @@ async def _turn_events(
                 # The reply ends with the same next step Home shows, unless it asks its one question.
                 step = await next_step_service.counselor_step(student_id)
                 tailed = next_step_service.with_next_step_tail(
-                    output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text), user_text=text
+                    output["reply"], output.get("follow_up_question", ""), step, allow=recent_student_text(context, text), user_text=text,
+                    track_scope=None if care else context.get("track_scope"),
                 )
                 footer_step = step
 

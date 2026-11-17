@@ -9,9 +9,12 @@ type ToastItem = {
   id: number;
   tone: ToastTone;
   message: string;
+  action?: ToastAction;
 };
 
-const ToastContext = createContext<(message: string, tone?: ToastTone) => void>(() => {});
+export type ToastAction = { label: string; onClick: () => void };
+
+const ToastContext = createContext<(message: string, tone?: ToastTone, action?: ToastAction) => void>(() => {});
 
 export function useToast() {
   return useContext(ToastContext);
@@ -25,10 +28,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback(
-    (message: string, tone: ToastTone = "success") => {
+    (message: string, tone: ToastTone = "success", action?: ToastAction) => {
       const id = Date.now() + Math.random();
-      setItems((current) => [...current.slice(-2), { id, tone, message }]);
-      window.setTimeout(() => dismiss(id), tone === "error" ? 6000 : 3500);
+      setItems((current) => [...current.slice(-2), { id, tone, message, action }]);
+      window.setTimeout(() => dismiss(id), action ? 10000 : tone === "error" ? 6000 : 3500);
     },
     [dismiss]
   );
@@ -54,6 +57,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className={`mt-0.5 size-4 shrink-0 ${item.tone === "success" ? "text-accent-soft" : "text-warm"}`}
               />
               <p className="flex-1">{item.message}</p>
+              {item.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    item.action!.onClick();
+                    dismiss(item.id);
+                  }}
+                  className="-my-2 inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-accent-soft underline underline-offset-2 hover:text-canvas"
+                >
+                  {item.action.label}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}

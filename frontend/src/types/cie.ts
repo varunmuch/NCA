@@ -18,10 +18,53 @@ export type StudentProfile = {
   current_education: string;
   additional_context?: string | null;
   onboarding_completed: boolean;
+  track?: TrackId | null;
+};
+
+export type TrackId = "computer-science-ai" | "engineering" | "biomedical";
+
+export type TrackCitation = { source: string; url: string; as_of: string };
+
+export type TrackNote = {
+  id: string;
+  text: string;
+  applies_to: "math_spanish" | "year4_science" | "";
+  citation?: TrackCitation;
+};
+
+export type TrackYear = { n: number; of: 4; pathway_course: string };
+
+export type TrackSheet = {
+  track: TrackId;
+  name: string;
+  years: { year: number; grade: string; classes: { row: string; course: string; citation?: TrackCitation }[] }[];
+};
+
+// What the screens need about the student's NeoCity track. When tracks are not
+// approved yet it is just { approved: false } and no track UI shows.
+export type TrackInfo = {
+  approved: boolean;
+  track?: TrackId | null;
+  name?: string;
+  needs_track?: boolean;
+  options?: { id: TrackId; name: string }[];
+  track_year?: TrackYear | null;
+  sheet_notes?: TrackNote[];
+  citation?: TrackCitation;
+  classes?: { year: number; grade: string; row: string; course: string; citation?: TrackCitation }[];
+  sheets?: TrackSheet[];
+};
+
+export type TrackChange = {
+  ok: boolean;
+  summary: string;
+  data: { track: TrackId | null; name: string };
+  undo_token?: string;
 };
 
 export type MeResponse = {
   display_name: string;
+  track_info?: TrackInfo;
   profile: StudentProfile;
   account: { has_password: boolean; email_verified: boolean };
   is_staff: boolean;
@@ -470,7 +513,7 @@ export type Pathway = {
   career_slug: string;
   career_title: string;
   summary: string;
-  courses: { course: string; grade: string; kind: string; why: string; description?: string; certifications?: string[] }[];
+  courses: { course: string; grade: string; kind: string; why: string; description?: string; certifications?: string[]; citation?: TrackCitation }[];
   majors: { cip: string; title: string; includes?: string[]; florida_colleges: number; why: string }[];
   colleges: PathwayCollege[];
   certifications: PathwayCertification[];
@@ -478,6 +521,12 @@ export type Pathway = {
   sources: Record<string, { name?: string; url?: string; retrieved?: string }>;
   major_minor?: { major: FieldRef; minor: FieldRef; why_major: string; why_minor: string };
   bright_futures?: BrightFutures | null;
+  // Present when NeoCity tracks are approved.
+  track?: TrackId | null;
+  track_year?: TrackYear | null;
+  sheet_notes?: TrackNote[];
+  citation?: TrackCitation;
+  sheets?: TrackSheet[];
 };
 
 export type PlanSummary = {
@@ -496,6 +545,7 @@ export type PlanDetail = PlanSummary & {
   // Optional until the backend sends them (guided-flow).
   records_invite?: { show: boolean; missing: ("transcript" | "resume")[] };
   week_step?: NextStep | null;
+  track?: TrackInfo;
   content: PlanContent;
   versions: PlanSummary[];
   task_status: Record<string, ProgressStatus>;
@@ -548,7 +598,7 @@ export type NextStep = {
   description: string;
 };
 
-export type NextStepResponse = { primary: NextStep | null; alternatives: NextStep[] };
+export type NextStepResponse = { primary: NextStep | null; alternatives: NextStep[]; track?: TrackInfo };
 
 export type FitReason = { text: string; source: string; evidence: string; kind: string };
 
@@ -858,7 +908,8 @@ export type InterestQuiz = {
 export type QuickQuestion = { id: string; prompt: string; options: { id: string; label: string }[] };
 
 export type QuickResult = {
-  matches: { slug: string; title: string; reasons: { text: string; signals: { kind: "quick_quiz" | "profile" | "fact"; label: string }[] }[] }[];
+  matches: { slug: string; title: string; reasons: { text: string; signals: { kind: "quick_quiz" | "profile" | "fact"; label: string }[] }[]; bridge?: { note: string; source: string; url: string; as_of: string } }[];
+  fewer_matches?: boolean;
   note: string;
   links: { slug: string; title: string; href: string }[];
   taken_at: string;

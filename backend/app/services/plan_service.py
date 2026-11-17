@@ -21,7 +21,7 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.core.llm import LLMError, background_json
 from app.db.models import CareerPlan, ProgressTask, ProgressTimeline
-from app.services import safety, agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, stale_dates, student_record, text_clean
+from app.services import safety, agent, career_catalog, college_match, field_quiz, grounding, major_agent, pathways, plan_revision, plan_stages, record_updates, school_courses, stale_dates, student_record, text_clean, track_check, tracks
 from app.services.context_service import build_context, college_text, context_block, grounding_corpus, target_majors
 from app.services.student_service import get_profile_dict, save_profile_dict
 
@@ -323,7 +323,7 @@ def _attach_opportunities(content: dict, opportunities: list[dict]) -> None:
 CLASS_WORDS = re.compile(r"\b(class|classes|course|courses|schedule|ap|honors|elective)\b", re.IGNORECASE)
 
 
-def _class_step(text: str, pathway_courses: list[dict], used: set[str]) -> dict | None:
+def _class_step(text: str, pathway_courses: list[dict], used: set[str], scope: dict | None = None) -> dict | None:
     """A specific class to request in place of "ask your counselor about classes"."""
 
     lowered = text.lower()
@@ -339,6 +339,10 @@ def _class_step(text: str, pathway_courses: list[dict], used: set[str]) -> dict 
     if not course:
         # The plan has no fitting class: take the one the step names, or one in its subject.
         found = school_courses.mentioned_in(text)
+
+        # A tracked student's classes are their sheet's: a class the step names that isn't on it is never requested.
+        if scope is not None and found and found["name"] not in tracks.course_names(scope):
+            found = None
 
         if found and found["name"] not in used:
             course = {"course": found["name"], "grade": "", "description": found.get("description", "")}
@@ -357,7 +361,7 @@ def _class_step(text: str, pathway_courses: list[dict], used: set[str]) -> dict 
     }
 
 
-def replace_counselor_referrals(content: dict) -> None:
+def replace_counselor_referrals(content: dict, scope: dict | None = None) -> None:
     """
     The app is the student's counselor: a step that says "ask your counselor
     about classes" becomes a request for a named NeoCity class from the plan.
@@ -377,7 +381,7 @@ def replace_counselor_referrals(content: dict) -> None:
                 steps.append(step)
                 continue
 
-            swap = _class_step(text, pathway_courses, used) if CLASS_WORDS.search(text) else None
+            swap = _class_step(text, pathway_courses, used, scope) if CLASS_WORDS.search(text) else None
 
             if swap:
                 steps.append({**(step if isinstance(step, dict) else {}), **swap, "resource": None})
@@ -390,10 +394,25 @@ def replace_counselor_referrals(content: dict) -> None:
 
     for index, step in enumerate(next_steps):
         if school_courses.sends_to_counselor(f"{step.get('title', '')} {step.get('how', '')}"):
-            swap = _class_step(step.get("title", ""), pathway_courses, used)
+            swap = _class_step(step.get("title", ""), pathway_courses, used, scope)
 
             if swap:
                 next_steps[index] = {**step, "title": swap["text"], "how": swap["how"], "resource": None}
+
+
+def apply_track(content: dict, profile: dict) -> None:
+    """A saved plan opened later: its classes and sentences follow the student's sheet (nothing changes until tracks are approved)."""
+
+    found = tracks.scope(profile)
+
+    if found is None or not content:
+        return
+
+    if content.get("pathway"):
+        tracks.apply_to_pathway(content["pathway"], found)
+
+    replace_counselor_referrals(content, found)
+    track_check.clean_plan(content, found)
 
 
 def relink_opportunities(content: dict) -> None:
@@ -492,6 +511,7 @@ async def _generate_content(
     request_lines.append("Check before answering: does each next step name something from these records? If a step could be given to any student, rewrite it.")
 
     grade_level = context["profile"].get("grade_level", "")
+    scope = tracks.scope(context["profile"])
     opportunities = _opportunities(context, career_goal)
     system = (
         PLAN_PROMPT
@@ -502,7 +522,7 @@ async def _generate_content(
         + "\n\n## Career catalog candidates (slug: title)\n"
         + context["candidates_text"]
         + "\n\n## School classes (NeoCity Academy offers exactly these)\n"
-        + school_courses.catalog_text()
+        + tracks.catalog_text(scope)
         + "\n\n## Opportunities (id: name, what it is)\n"
         + "\n".join(f"- {item['id']}: {item['title']} ({item['section_label']}): {item['description']}" for item in opportunities)
     )
@@ -569,10 +589,13 @@ async def _generate_content(
             # The plan is still useful without the pathway; it can be rebuilt.
             logger.warning("Pathway for %s could not be built", focus)
 
-    replace_counselor_referrals(content)
+    replace_counselor_referrals(content, scope)
+    track_check.clean_plan(content, scope)
 
     return content
 
+
+TRACK_PATHWAY_RULE = "\n\nThe NeoCity classes in the list are the student's set schedule: pick only from it, never suggest a different track, and never tell them to ask a counselor about classes."
 
 PATHWAY_PROMPT = """You map out the education path to one career for a high school student at NeoCity Academy in Kissimmee, Florida. You pick ONLY from the lists below; the app adds official details (net price, graduation rate, earnings, certifying organization, links) itself.
 
@@ -650,7 +673,8 @@ async def _build_pathway(
 ) -> dict:
     title = (career_catalog.get_career(slug) or {}).get("title", "this career")
     _progress(f"Looking up the path to {title}: Florida colleges, majors and certifications")
-    found = await pathways.candidates(slug)
+    scope = tracks.scope(context["profile"])
+    found = await pathways.candidates(slug, scope)
     _add_chosen_majors(found, context)
     request = f"Build the path to: {(career_catalog.get_career(slug) or {}).get('title', slug)}."
 
@@ -701,7 +725,8 @@ async def _build_pathway(
                 + "\n\n"
                 + context_block(context)
                 + "\n\n"
-                + allowed,
+                + allowed
+                + (TRACK_PATHWAY_RULE if scope is not None else ""),
             },
             {"role": "user", "content": request},
         ],
@@ -722,7 +747,8 @@ async def _build_pathway(
             + plan_revision.apply_course_edits(pathway, revision["courses"], upcoming)
         )
 
-    return pathway
+    # A tracked student's classes are their sheet's, whatever the model or a revision picked.
+    return tracks.apply_to_pathway(pathway, scope, mark_track=False)
 
 
 def _course_key(name: str) -> str:

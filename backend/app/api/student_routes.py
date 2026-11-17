@@ -51,7 +51,7 @@ from app.services import document_service as documents
 from app.services import plan_service as plans
 from app.services import progress_service as progress
 from app.services import roadmap_service as roadmaps
-from app.services import document_review, pathways, staff_service, text_clean
+from app.services import document_review, pathways, staff_service, text_clean, track_service, tracks
 from app.services.context_service import build_context, context_block
 from app.services.counselor_service import CareReplyKept, drop_last_reply, run_turn, run_turn_stream, summarize_if_needed
 from app.services import glossary_service, next_step_service
@@ -135,6 +135,7 @@ async def get_me(student_id: str = Student):
     return {
         "display_name": display_name(profile),
         "profile": profile,
+        "track_info": tracks.surface(profile),
         "account": await account_service.email_status(student_id),
         "is_staff": await staff_service.is_staff(student_id),
     }
@@ -172,6 +173,26 @@ async def update_profile(updates: dict[str, Any], student_id: str = Student):
         career_expansion.ensure_in_background([updates["career_aspiration"]])
 
     return {"display_name": display_name(profile), "profile": profile}
+
+
+class TrackChoice(BaseModel):
+    track: str | None = None  # a track id, or null for "Not chosen yet"
+
+
+class TrackUndo(BaseModel):
+    undo_token: str
+
+
+@router.put("/me/track")
+async def set_my_track(payload: TrackChoice, student_id: str = Student):
+    """The student's own NeoCity track (set once, or corrected from Profile). Never set by anything else."""
+
+    return await track_service.set_track(student_id, payload.track)
+
+
+@router.post("/me/track/undo")
+async def undo_my_track(payload: TrackUndo, student_id: str = Student):
+    return await track_service.undo_track(student_id, payload.undo_token)
 
 
 class QuizAnswers(BaseModel):
@@ -1270,14 +1291,16 @@ async def create_plan_stream(payload: PlanGenerate, student_id: str = Student):
 @router.get("/me/plans/{plan_id}")
 async def get_plan(plan_id: str, student_id: str = Student):
     detail = await plans.get_plan_detail(student_id, plan_id)
+    profile = await get_profile_dict(student_id)
     pathway = (detail.get("content") or {}).get("pathway")
 
     # Steps link to the real programs they name.
     if detail.get("content"):
         plans.relink_opportunities(detail["content"])
-        plans.replace_counselor_referrals(detail["content"])
+        plans.replace_counselor_referrals(detail["content"], tracks.scope(profile))
 
-    profile = await get_profile_dict(student_id)
+    plans.apply_track(detail.get("content") or {}, profile)
+    detail["track"] = tracks.surface(profile)
     record = await student_record.build_record(student_id, profile)
 
     # Chances and Bright Futures follow today's record (new scores, a new transcript).

@@ -15,6 +15,8 @@ import { BrightFuturesCard } from "@/components/college/BrightFuturesCard";
 
 import { CommunityHours } from "./CommunityHours";
 import { CostCompare } from "./CostCompare";
+import { TrackSheets, TrackYearLine } from "@/components/track/TrackYear";
+
 import { PlanPathway } from "./PlanPathway";
 
 export type TabKey = "month" | "school" | "college" | "certs" | "careers" | "hours";
@@ -300,6 +302,9 @@ export function SimplePlan({
 
       {tab === "school" && (
         <div role="tabpanel" id="panel-school" aria-labelledby="tab-school" className="space-y-6">
+          <TrackYearLine info={plan.track ?? (pathway?.track ? { approved: true, track: pathway.track, track_year: pathway.track_year, sheet_notes: pathway.sheet_notes, citation: pathway.citation } : null)} />
+          {pathway?.sheets && pathway.sheets.length > 0 && <TrackSheets sheets={pathway.sheets} citation={pathway.citation} />}
+          {!pathway?.sheets?.length && plan.track?.sheets && plan.track.sheets.length > 0 && <TrackSheets sheets={plan.track.sheets} citation={plan.track.citation} />}
           {pathway && <PlanPathway pathway={pathway} only={["courses"]} bare />}
           {(content.high_school ?? []).length > 0 && (
             <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6 sm:p-7">

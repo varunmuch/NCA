@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app.core.database import AsyncSessionLocal
-from app.services import stale_dates, text_clean
+from app.services import stale_dates, text_clean, track_check, tracks
 
 DEADLINES_PATH = Path(__file__).resolve().parents[1] / "data" / "deadlines.json"
 DEADLINE_FIELDS = ("id", "title", "date", "grades", "source", "url", "as_of")
@@ -38,7 +38,7 @@ W_IMPORTANCE, W_URGENCY, W_EASE, W_RECENCY = 4.0, 3.0, 1.0, 0.5
 # Grade-level milestones carry no dates: a date would need a source.
 MILESTONES = {
     9: ("g9-activity", "Pick one club or activity to try this term", "Starting early gives you more to show later.", ["Look at your school's club list", "Choose one that sounds fun", "Ask when it meets"], "You know when and where it meets.", "/explore"),
-    10: ("g10-classes", "Ask your counselor which advanced classes you can take", "Next year's classes shape your options for college.", ["Write down two classes you're curious about", "Ask your school counselor about them", "Note what they say"], "You know which classes are open to you.", "/plan"),
+    10: ("g10-classes", "Look at your classes for next year", "Next year's classes shape your options for college.", ["Open your plan and find your classes", "Write down the one you're most curious about", "Note what it builds toward"], "You know what your classes build toward.", "/plan"),
     11: ("g11-colleges", "Make a short list of three colleges to compare", "Junior year is when a short list gets useful.", ["Open the colleges in your plan", "Pick three that fit your goals", "Save them to your plan"], "You have three colleges written down.", "/plan"),
     12: ("g12-checklist", "Write your senior-year to-do list", "Senior year moves fast, and a list keeps it calm.", ["List what you still need for each college", "Ask your counselor what's missing", "Put the list in your plan"], "Your to-do list is written down.", "/plan"),
 }
@@ -234,13 +234,20 @@ def task_candidates(tasks: list[dict], plan: dict | None, today: date) -> list[d
     return steps
 
 
-def milestone_candidates(grade: int | None) -> list[dict]:
+def milestone_candidates(grade: int | None, scope: dict | None = None) -> list[dict]:
     item = MILESTONES.get(grade or 0)
 
     if not item:
         return []
 
     key, title, why, how, done_when, href = item
+
+    if key == "g10-classes" and scope is not None and scope.get("track"):
+        # A tracked student's classes are set by their sheet: name them (never "ask your counselor").
+        year_two = [entry["course"] for entry in tracks.classes({**scope, "year": 2}) if entry["year"] == 2]
+
+        if year_two:
+            why = f"Your Year 2 classes are {', '.join(year_two[:4])}."
 
     return [_step(f"milestone:{key}", "milestone", title, why, how, 15, done_when, href, "Let's go", importance=0.4)]
 
@@ -312,7 +319,7 @@ def has_own_step(reply: str) -> bool:
     return bool(OWN_STEP.search(reply or ""))
 
 
-def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: str = "", user_text: str = "") -> str:
+def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: str = "", user_text: str = "", track_scope: dict | None = None) -> str:
     """
     Chat's one next step is Home's step, as one footer, shown at most once. It is added only when
     the reply has no concrete step of its own, or when the student asked what to do next. It is
@@ -327,6 +334,9 @@ def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: st
         return reply
 
     title = text_clean.clean_paragraph(text_clean.strip_foreign(str(step.get("title") or ""), allow)).strip().rstrip(".")
+
+    if track_scope is not None:
+        title = track_check.check_text(title, track_scope, add_line=False).strip().rstrip(".")
 
     if not title:
         return reply
@@ -348,6 +358,7 @@ def with_next_step_tail(reply: str, follow_up: str, step: dict | None, allow: st
         return None if named and title.lower() not in sentence.lower() else sentence
 
     reply = grounding.edit_sentences(reply, conflicting)
+    reply = track_check.check_text(reply, track_scope) if track_scope is not None else reply
 
     if title.lower() in reply.lower():
         return reply
@@ -449,14 +460,31 @@ async def candidates_for(student_id: str, *, profile=None, record=None, plan=Non
         + task_candidates(tasks, plan, today)
         + saved
         + deadline_candidates(load_deadlines(), grade, today)
-        + milestone_candidates(grade)
+        + milestone_candidates(grade, tracks.scope(profile))
     )
 
 
 async def next_steps(student_id: str, *, record_shown: bool = True, **known) -> dict:
     now = datetime.now(timezone.utc)
     events = await _load_events(student_id)
-    result = rank(await candidates_for(student_id, **known), quiet_ids(events, now))
+    found = await candidates_for(student_id, **known)
+    profile = known.get("profile")
+
+    if profile is None and tracks.approved():
+        from app.services.student_service import get_profile_dict
+
+        profile = await get_profile_dict(student_id)
+
+    scope = tracks.scope(profile) if profile is not None else None
+
+    if scope is not None:
+        # Class names and track talk in any step follow the student's sheet.
+        found = [step for step in (track_check.clean_step(step, scope) for step in found) if step]
+
+    result = rank(found, quiet_ids(events, now))
+
+    if scope is not None:
+        result["track"] = tracks.surface(profile)
 
     if record_shown:
         primary = result["primary"]["id"]

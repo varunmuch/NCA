@@ -14,7 +14,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from app.services import career_catalog, careeronestop, school_courses
+from app.services import career_catalog, careeronestop, school_courses, tracks
 
 logger = logging.getLogger(__name__)
 
@@ -293,12 +293,16 @@ async def certifications(code: str) -> list[dict]:
     return certs
 
 
-def course_options(slug: str) -> list[str]:
+def course_options(slug: str, scope: dict | None = None) -> list[str]:
     """
     NeoCity Academy's classes, the ones that fit this career first. Falls
     back to the College Board AP list and generic core courses only if the
     school catalog is missing.
     """
+
+    if scope is not None:
+        # Tracks are approved: the student's sheet (or none yet), plus sourced outside-class options.
+        return tracks.course_names(scope) + [course["name"] for course in school_courses.EXTRA_OPTIONS]
 
     facts = career_catalog.career_facts(slug) or {}
     ap = list(facts.get("ap_courses") or [])
@@ -330,7 +334,7 @@ def course_kind(course: str) -> str:
     return "Core"
 
 
-async def candidates(slug: str) -> dict:
+async def candidates(slug: str, scope: dict | None = None) -> dict:
     """Everything the model may pick from for one career's pathway."""
 
     code = onet_code(slug)
@@ -338,7 +342,7 @@ async def candidates(slug: str) -> dict:
     return {
         "slug": slug,
         "code": code,
-        "courses": course_options(slug),
+        "courses": course_options(slug, scope),
         "majors": majors(code),
         "colleges": colleges(code),
         "certifications": await certifications(code),

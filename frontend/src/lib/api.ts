@@ -44,6 +44,8 @@ import type {
   StudentDocument,
   StudentFact,
   StudentProfile,
+  TrackChange,
+  TrackId,
 } from "@/types/cie";
 
 /**
@@ -164,6 +166,12 @@ export const api = {
 
   updateProfile: (updates: Partial<StudentProfile>) =>
     request<MeResponse>("/me/profile", { method: "PUT", body: json(updates) }),
+
+  setTrack: (track: TrackId | null) =>
+    request<TrackChange>("/me/track", { method: "PUT", body: json({ track }) }),
+
+  undoTrack: (undoToken: string) =>
+    request<TrackChange>("/me/track/undo", { method: "POST", body: json({ undo_token: undoToken }) }),
 
   home: () => request<HomeSummary>("/me/home"),
 

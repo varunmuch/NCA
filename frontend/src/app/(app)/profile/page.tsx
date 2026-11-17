@@ -10,6 +10,7 @@ import { MemoryHistory } from "@/components/profile/MemoryHistory";
 import { MemoryReview } from "@/components/profile/MemoryReview";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { ShareFactsSwitch } from "@/components/profile/ShareFactsSwitch";
+import { TrackCorrection } from "@/components/track/TrackCorrection";
 import { PageHeader } from "@/components/ui/Card";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 
@@ -57,6 +58,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         {active === "about" && (
           <div className="space-y-12">
             <ProfileEditor />
+            <TrackCorrection />
             <EarlierAnswers />
           </div>
         )}

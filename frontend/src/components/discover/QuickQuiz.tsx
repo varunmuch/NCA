@@ -92,8 +92,15 @@ export function QuickQuiz() {
     return (
       <div className="mx-auto max-w-3xl space-y-6 pb-10">
         <div>
-          <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">3 careers to check out</h1>
+          <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">
+            {result.matches.length === 3 ? "3 careers to check out" : result.matches.length === 1 ? "1 career to check out" : `${result.matches.length} careers to check out`}
+          </h1>
           <p className="mt-1.5 text-ink-muted">{result.note}</p>
+          {result.fewer_matches && (
+            <p data-testid="fewer-matches" className="mt-1.5 text-ink-muted">
+              Only {result.matches.length === 1 ? "1 career fits" : `${result.matches.length} careers fit`} your answers well, so that is all we are showing.
+            </p>
+          )}
         </div>
         <ul className="space-y-4">
           {result.matches.map((match) => (
@@ -110,6 +117,15 @@ export function QuickQuiz() {
                     <p className="mt-2 text-sm text-ink-muted">From: {Array.from(new Set(reason.signals.map((signal) => KIND_LABEL[signal.kind]))).join(", ")}</p>
                   </div>
                 ))}
+                {match.bridge && (
+                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                    {match.bridge.note}{" "}
+                    <a href={match.bridge.url} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-2 hover:text-ink">
+                      {match.bridge.source}
+                    </a>
+                    , as of {match.bridge.as_of}
+                  </p>
+                )}
                 <MakeGoalButton title={match.title} className="mt-3 w-full sm:w-auto" />
               </Card>
             </li>

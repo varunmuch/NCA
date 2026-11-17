@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException
 
-from app.services import career_catalog, career_fit_service
+from app.services import career_catalog, career_fit_service, tracks
 
 MAX_PICKS = 3
 MAX_PHRASE = 60
@@ -214,14 +214,50 @@ def _pick_signals(support: list[tuple[int, dict]], used: dict[int, int]) -> list
     return chosen[:MAX_PICKS]
 
 
-def build_result(signals: list[dict], *, now: datetime | None = None) -> dict:
+def _fill_from_track(matches: list[dict], track: dict) -> tuple[list[dict], bool]:
+    """
+    Up to 3 matches: when fewer have a quiz-based reason, the track's approved leads_to careers fill
+    in with a code-built, cited reason. Never from outside the track. `fewer` only when leads_to
+    itself has fewer than 3 careers.
+    """
+
+    name = (tracks.get(track["track"]) or {}).get("name", "")
+    have = {match["slug"] for match in matches}
+    by_slug = {career["slug"]: career for career in career_catalog.load_catalog()["careers"] if not career.get("variant_of")}
+
+    for slug in (tracks.get(track["track"]) or {}).get("leads_to") or []:
+        if len(matches) >= MAX_PICKS:
+            break
+
+        career = by_slug.get(slug)
+
+        if career and slug not in have:
+            have.add(slug)
+            text = f"{career['title']}: one of the careers the {name} track leads to ({tracks.citation_text()})."
+            matches.append({
+                "slug": slug,
+                "title": career["title"],
+                "reasons": [{"text": text, "signals": [{"kind": "track", "label": name}], "citation": tracks.citation()}],
+                "from_track": True,
+            })
+
+    return matches, len(matches) < MAX_PICKS
+
+
+def build_result(signals: list[dict], *, now: datetime | None = None, track: dict | None = None) -> dict:
     """Exactly 3 different catalog careers, each with one code-built reason. Raises 400 if there isn't enough to go on."""
 
     scored = []
+    leads = tracks.leads_to(track)
+    bridges = tracks.bridges(track)
 
     for career in career_catalog.load_catalog()["careers"]:
         if career.get("variant_of"):
             continue  # title pages share their occupation's page; keep matches different
+
+        # A tracked student's matches come from careers their track leads to; others only with a sourced bridge note.
+        if leads is not None and career["slug"] not in leads and career["slug"] not in bridges:
+            continue
 
         support = [(i, s) for i, s in enumerate(signals) if _links(career, s)]
         citable = [pair for pair in support if pair[1]["citable"]]
@@ -233,7 +269,8 @@ def build_result(signals: list[dict], *, now: datetime | None = None) -> dict:
         score = sum(_weight(career, s) for _, s in support) + 1.5 * (len(kinds) - 1)
         scored.append((score, career, support))
 
-    if len(scored) < MAX_PICKS:
+    # A tracked student is never turned away over thin data: the track's own careers fill the rest (below).
+    if len(scored) < MAX_PICKS and leads is None:
         raise HTTPException(status_code=400, detail="I need a few more answers to find careers. Try answering a couple more.")
 
     used: dict[int, int] = {}
@@ -241,7 +278,7 @@ def build_result(signals: list[dict], *, now: datetime | None = None) -> dict:
     matches = []
     remaining = scored
 
-    for _ in range(MAX_PICKS):
+    for _ in range(min(MAX_PICKS, len(scored))):
         def effective(item):
             score, career, support = item
             lead = _pick_signals(support, used)[0][0]
@@ -259,13 +296,24 @@ def build_result(signals: list[dict], *, now: datetime | None = None) -> dict:
         parts = [f"{_fragment(signal)} ({'; '.join(_links(career, signal))})" for _, signal in picks]
         text = f"{career['title']}: " + ", and ".join(parts) + "."
 
-        matches.append({
+        match = {
             "slug": career["slug"],
             "title": career["title"],
             "reasons": [{"text": text, "signals": [{"kind": signal["kind"], "label": signal["label"]} for _, signal in picks]}],
-        })
+        }
+
+        if leads is not None and career["slug"] not in leads:
+            match["bridge"] = bridges[career["slug"]]
+
+        matches.append(match)
+
+    fewer = False
+
+    if leads is not None and len(matches) < MAX_PICKS:
+        matches, fewer = _fill_from_track(matches, track)
 
     return {
+        **({"fewer_matches": True} if fewer else {}),
         "matches": matches,
         "note": NOTE,
         "links": [{"slug": m["slug"], "title": m["title"], "href": f"/explore/{m['slug']}"} for m in matches],
@@ -287,7 +335,7 @@ async def submit(student_id: str, answers: dict, auto: list | None = None) -> di
     clean, picked = validate(answers, auto)
     profile = await get_profile_dict(student_id)
     signals = build_signals(clean, picked, profile, await list_facts(student_id))
-    result = build_result(signals)
+    result = build_result(signals, track=tracks.scope(profile))
     await save_profile_dict(student_id, {"quick_quiz": {"answers": clean, "auto": picked, "result": result}})
 
     return result

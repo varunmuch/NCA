@@ -22,6 +22,7 @@ from app.services import (
     school_courses,
     service_hours,
     student_record,
+    tracks,
 )
 from app.services.safety import needs_care
 from app.services.conversation_service import message_as_model_text
@@ -163,7 +164,7 @@ def profile_text(profile: dict, facts: list[dict]) -> str:
     return "\n".join(lines)
 
 
-async def _plan_and_progress(student_id: str) -> str:
+async def _plan_and_progress(student_id: str, scope: dict | None = None) -> str:
     async with AsyncSessionLocal() as db:
         plan = (
             await db.execute(
@@ -235,8 +236,15 @@ async def _plan_and_progress(student_id: str) -> str:
         if pathway.get("majors"):
             lines.append("Plan majors: " + ", ".join(major["title"] for major in pathway["majors"][:3]))
 
-        if pathway.get("courses"):
-            lines.append("Plan classes: " + ", ".join(f"{course['course']} ({course['grade']})" for course in pathway["courses"][:8]))
+        shown = pathway.get("courses") or []
+
+        if scope is not None:
+            # A tracked student's classes are their sheet's (and sourced outside-class options), whatever an older plan saved.
+            allowed = set(tracks.course_names(scope)) | {option["name"] for option in school_courses.EXTRA_OPTIONS}
+            shown = [course for course in shown if course["course"] in allowed]
+
+        if shown:
+            lines.append("Plan classes: " + ", ".join(f"{course['course']} ({course['grade']})" for course in shown[:8]))
 
     open_tasks = [title for title, status in tasks if status != "done"]
     done_tasks = [title for title, status in tasks if status == "done"]
@@ -525,7 +533,7 @@ def grounding_corpus(context: dict, student_message: str) -> str:
             context.get("bright_futures_text", ""),
             context["documents_text"],
             context["candidates_text"],
-            school_courses.catalog_text(with_description=True),
+            tracks.catalog_text(context.get("track_scope"), with_description=True),
             service_hours.places_text(),
             *student_turns,
             # Sourced passages (careers, colleges, scholarships): each has source/url/as_of.
@@ -554,9 +562,12 @@ async def build_context(
     conversation: Conversation | None,
     query: str,
     memory: bool = False,
+    track: bool = True,
 ) -> dict:
-    """`memory=True` (the counselor chat) also retrieves from the student's vector memory and the shared knowledge index."""
+    """`track=False` (care turns) leaves the NeoCity track out entirely, so a care turn is unchanged.
+    `memory=True` (the counselor chat) also retrieves from the student's vector memory and the shared knowledge index."""
     profile = await get_profile_dict(student_id)
+    scope = tracks.scope(profile) if track else None
     facts = await list_facts(student_id)
 
     candidates_text, candidates = _candidates(profile, facts, query)
@@ -625,7 +636,9 @@ async def build_context(
             conversation.id if conversation else "",
             query,
         ),
-        "plan_text": _fit(await _plan_and_progress(student_id), BUDGET_PLAN_PROGRESS),
+        "plan_text": _fit(await (_plan_and_progress(student_id, scope) if scope is not None else _plan_and_progress(student_id)), BUDGET_PLAN_PROGRESS),
+        "track_scope": scope,
+        "track_text": tracks.context_text(scope),
         "conversation_summary": _fit(
             conversation.summary if conversation else "",
             BUDGET_SUMMARY,
@@ -666,6 +679,9 @@ def context_block(context: dict) -> str:
     sections = [
         "## What you know about this student\n" + context["profile_text"],
     ]
+
+    if context.get("track_text"):
+        sections.append("## NeoCity track (from the school's four-year plan)\n" + context["track_text"])
 
     if context.get("record_text"):
         sections.append(

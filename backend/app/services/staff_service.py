@@ -217,6 +217,21 @@ async def list_students() -> list[dict]:
     return students
 
 
+TRACK_KEYS = {"track", "track_year", "sheet_notes", "sheets"}
+
+
+def _without_track(node):
+    """A copy with every track marker removed (plans saved by older code may hold them)."""
+
+    if isinstance(node, dict):
+        return {key: _without_track(value) for key, value in node.items() if key not in TRACK_KEYS}
+
+    if isinstance(node, list):
+        return [_without_track(item) for item in node]
+
+    return node
+
+
 async def student_detail(staff_id: str, student_id: str) -> dict:
     async with AsyncSessionLocal() as db:
         exists = await db.scalar(
@@ -248,6 +263,8 @@ async def student_detail(staff_id: str, student_id: str) -> dict:
     plan = await latest_plan(student_id)
     board = await get_progress_board(student_id)
 
+    shared = await sharing.get_sharing(student_id)
+
     return {
         "id": student_id,
         "name": display_name(profile),
@@ -264,6 +281,8 @@ async def student_detail(staff_id: str, student_id: str) -> dict:
                 "strengths",
                 "activities",
                 "skills",
+                # The track is shown to staff only when the student shares (same rule as facts).
+                *(["track"] if shared and profile.get("track") else []),
             )
         },
         "quiz": interest_quiz.result_payload(profile),
@@ -274,10 +293,10 @@ async def student_detail(staff_id: str, student_id: str) -> dict:
                 for fact in await list_facts(student_id)
                 if sharing.staff_visible(fact)
             ]
-            if await sharing.get_sharing(student_id)
+            if shared
             else []
         ),
-        "plan": plan,
+        "plan": plan if shared else _without_track(plan),
         "progress": board.get("timelines", []),
         "roadmaps": await list_roadmaps(student_id, limit=20),
         "saved_careers": [

@@ -1,0 +1,606 @@
+{
+ "about": "DRAFT. Not applied: the person approves and merges new_courses into courses and tracks into neocity_courses.json (rule 11).",
+ "new_courses": [
+  {
+   "id": "intermediate-programming",
+   "name": "Intermediate Programming",
+   "department": "Artificial Intelligence",
+   "pathway": "Artificial Intelligence",
+   "level": "Career & technical",
+   "area": "Computer science",
+   "grades": [],
+   "follows": [],
+   "certifications": [],
+   "description": "Listed on the NeoCity Pathways four-year plan. The school's own description has not been added yet.",
+   "source": "pathways-sheet"
+  },
+  {
+   "id": "ap-computer-science-a",
+   "name": "AP Computer Science A",
+   "department": "Artificial Intelligence",
+   "pathway": "Artificial Intelligence",
+   "level": "AP",
+   "area": "Computer science",
+   "grades": [],
+   "follows": [],
+   "certifications": [],
+   "description": "Listed on the NeoCity Pathways four-year plan. The school's own description has not been added yet.",
+   "source": "pathways-sheet"
+  },
+  {
+   "id": "ap-cybersecurity",
+   "name": "AP Cybersecurity",
+   "department": "Artificial Intelligence",
+   "pathway": "Artificial Intelligence",
+   "level": "AP",
+   "area": "Computer science",
+   "grades": [],
+   "follows": [],
+   "certifications": [],
+   "description": "Listed on the NeoCity Pathways four-year plan. The school's own description has not been added yet.",
+   "source": "pathways-sheet"
+  },
+  {
+   "id": "ap-physics-c-em",
+   "name": "AP Physics C: E&M",
+   "department": "Science",
+   "pathway": null,
+   "level": "AP",
+   "area": "Science",
+   "grades": [],
+   "follows": [],
+   "certifications": [],
+   "description": "Listed on the NeoCity Pathways four-year plan. The school's own description has not been added yet.",
+   "source": "pathways-sheet"
+  },
+  {
+   "id": "digital-media-1",
+   "name": "Digital Media 1",
+   "department": "Digital Arts",
+   "pathway": null,
+   "level": "Career & technical",
+   "area": "Arts",
+   "grades": [],
+   "follows": [],
+   "certifications": [],
+   "description": "Listed on the NeoCity Pathways four-year plan. The school's own description has not been added yet.",
+   "source": "pathways-sheet"
+  }
+ ],
+ "tracks": {
+  "source": "NeoCity Pathways four-year plan",
+  "url": "docs/sources/neocity-pathways.md",
+  "as_of": "2026-11-12",
+  "notes": [
+   {
+    "id": "math-spanish",
+    "text": "Math and Spanish courses may vary, as some students may be advanced or may have completed Spanish courses in middle school."
+   },
+   {
+    "id": "senior-science",
+    "text": "Courses may vary. Counselors will place students in the science class they are best prepared for if they do not meet the minimum requirements for a course. For example, Engineering students who did not do well in AP Physics 1 may be placed in a different science elective."
+   }
+  ],
+  "course_aliases": {
+   "English 10 Honors": "english-2-honors",
+   "AP Calculus AB": "ap-calculus-ab-bc",
+   "AP World History": "ap-world-history",
+   "AP US History": "ap-us-history",
+   "AP Government": "ap-us-government",
+   "AI in the World": "ai-in-the-world",
+   "AI in the World / Applications": "ai-in-the-world",
+   "Applications": "applications-of-ai"
+  },
+  "leads_to_rule": "A career leads to a track when its College Board ap_courses (sourced career data, mapped to catalog ids) overlap the track's signature classes: its pathway-row and science-row classes that are not on all three sheets. A class on two tracks' lists counts half. Top 5 by weighted overlap, then the share of its list that is on the track's sheet, then slug.",
+  "bridges": [],
+  "items": [
+   {
+    "id": "computer-science-ai",
+    "name": "Computer Science / AI",
+    "aliases": [
+     "Artificial Intelligence",
+     "AI"
+    ],
+    "years": {
+     "9": {
+      "pathway": {
+       "text": "AP Computer Science Principles",
+       "course_ids": [
+        "ap-computer-science-principles"
+       ]
+      },
+      "science": {
+       "text": "Chemistry 1 Honors",
+       "course_ids": [
+        "chemistry-1-honors"
+       ]
+      },
+      "english": {
+       "text": "AICE General Paper",
+       "course_ids": [
+        "aice-general-paper"
+       ]
+      },
+      "math": {
+       "text": "Geometry Honors",
+       "course_ids": [
+        "geometry-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 1",
+       "course_ids": [
+        "spanish-1"
+       ]
+      },
+      "media_social": {
+       "text": "Digital Media 1",
+       "course_ids": [
+        "digital-media-1"
+       ]
+      }
+     },
+     "10": {
+      "pathway": {
+       "text": "AI in the World / Applications",
+       "course_ids": [
+        "ai-in-the-world",
+        "applications-of-ai"
+       ]
+      },
+      "science": {
+       "text": "AP Computer Science A",
+       "course_ids": [
+        "ap-computer-science-a"
+       ]
+      },
+      "english": {
+       "text": "English 10 Honors",
+       "course_ids": [
+        "english-2-honors"
+       ]
+      },
+      "math": {
+       "text": "Algebra 2 Honors",
+       "course_ids": [
+        "algebra-2-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 2",
+       "course_ids": [
+        "spanish-2"
+       ]
+      },
+      "media_social": {
+       "text": "AP World History",
+       "course_ids": [
+        "ap-world-history"
+       ]
+      }
+     },
+     "11": {
+      "pathway": {
+       "text": "Intermediate Programming",
+       "course_ids": [
+        "intermediate-programming"
+       ]
+      },
+      "science": {
+       "text": "AP Physics 1",
+       "course_ids": [
+        "ap-physics-1"
+       ]
+      },
+      "english": {
+       "text": "AP English Language",
+       "course_ids": [
+        "ap-english-language"
+       ]
+      },
+      "math": {
+       "text": "AP Precalculus",
+       "course_ids": [
+        "ap-precalculus"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Seminar",
+       "course_ids": [
+        "ap-seminar"
+       ]
+      },
+      "media_social": {
+       "text": "AP US History",
+       "course_ids": [
+        "ap-us-history"
+       ]
+      }
+     },
+     "12": {
+      "pathway": {
+       "text": "Foundations of Machine Learning",
+       "course_ids": [
+        "foundations-of-machine-learning"
+       ]
+      },
+      "science": {
+       "text": "AP Cybersecurity",
+       "course_ids": [
+        "ap-cybersecurity"
+       ]
+      },
+      "english": {
+       "text": "AP English Literature",
+       "course_ids": [
+        "ap-english-literature"
+       ]
+      },
+      "math": {
+       "text": "AP Calculus AB",
+       "course_ids": [
+        "ap-calculus-ab-bc"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Research",
+       "course_ids": [
+        "ap-research"
+       ]
+      },
+      "media_social": {
+       "text": "AP Government / AP Microeconomics",
+       "course_ids": [
+        "ap-us-government",
+        "ap-microeconomics"
+       ]
+      }
+     }
+    },
+    "leads_to": [
+     "automotive-service-technicians-and-mechanics",
+     "bioengineers-and-biomedical-engineers",
+     "electrical-engineers",
+     "computer-and-information-research-scientists",
+     "computer-systems-analysts"
+    ]
+   },
+   {
+    "id": "engineering",
+    "name": "Engineering",
+    "aliases": [],
+    "years": {
+     "9": {
+      "pathway": {
+       "text": "Applied Engineering Technology 1",
+       "course_ids": [
+        "applied-engineering-technology-1"
+       ]
+      },
+      "science": {
+       "text": "Chemistry 1 Honors",
+       "course_ids": [
+        "chemistry-1-honors"
+       ]
+      },
+      "english": {
+       "text": "AICE General Paper",
+       "course_ids": [
+        "aice-general-paper"
+       ]
+      },
+      "math": {
+       "text": "Geometry Honors",
+       "course_ids": [
+        "geometry-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 1",
+       "course_ids": [
+        "spanish-1"
+       ]
+      },
+      "media_social": {
+       "text": "Digital Media 1",
+       "course_ids": [
+        "digital-media-1"
+       ]
+      }
+     },
+     "10": {
+      "pathway": {
+       "text": "Applied Engineering Technology 2",
+       "course_ids": [
+        "applied-engineering-technology-2"
+       ]
+      },
+      "science": {
+       "text": "AP Chemistry",
+       "course_ids": [
+        "ap-chemistry"
+       ]
+      },
+      "english": {
+       "text": "English 10 Honors",
+       "course_ids": [
+        "english-2-honors"
+       ]
+      },
+      "math": {
+       "text": "Algebra 2 Honors",
+       "course_ids": [
+        "algebra-2-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 2",
+       "course_ids": [
+        "spanish-2"
+       ]
+      },
+      "media_social": {
+       "text": "AP World History",
+       "course_ids": [
+        "ap-world-history"
+       ]
+      }
+     },
+     "11": {
+      "pathway": {
+       "text": "Applied Engineering Technology 3",
+       "course_ids": [
+        "applied-engineering-technology-3"
+       ]
+      },
+      "science": {
+       "text": "AP Physics 1",
+       "course_ids": [
+        "ap-physics-1"
+       ]
+      },
+      "english": {
+       "text": "AP English Language",
+       "course_ids": [
+        "ap-english-language"
+       ]
+      },
+      "math": {
+       "text": "AP Precalculus",
+       "course_ids": [
+        "ap-precalculus"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Seminar",
+       "course_ids": [
+        "ap-seminar"
+       ]
+      },
+      "media_social": {
+       "text": "AP US History",
+       "course_ids": [
+        "ap-us-history"
+       ]
+      }
+     },
+     "12": {
+      "pathway": {
+       "text": "Applied Engineering Technology 4",
+       "course_ids": [
+        "applied-engineering-technology-4"
+       ]
+      },
+      "science": {
+       "text": "AP Physics C: E&M",
+       "course_ids": [
+        "ap-physics-c-em"
+       ]
+      },
+      "english": {
+       "text": "AP English Literature",
+       "course_ids": [
+        "ap-english-literature"
+       ]
+      },
+      "math": {
+       "text": "AP Calculus AB",
+       "course_ids": [
+        "ap-calculus-ab-bc"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Research",
+       "course_ids": [
+        "ap-research"
+       ]
+      },
+      "media_social": {
+       "text": "AP Government / AP Microeconomics",
+       "course_ids": [
+        "ap-us-government",
+        "ap-microeconomics"
+       ]
+      }
+     }
+    },
+    "leads_to": [
+     "aerospace-engineers",
+     "aircraft-mechanics-and-service-technicians",
+     "architects-except-landscape-and-naval",
+     "chemists",
+     "civil-engineers"
+    ]
+   },
+   {
+    "id": "biomedical",
+    "name": "Biomedical",
+    "aliases": [
+     "Biodesign"
+    ],
+    "years": {
+     "9": {
+      "pathway": {
+       "text": "Principles of Biomedical Science",
+       "course_ids": [
+        "principles-of-biomedical-science"
+       ]
+      },
+      "science": {
+       "text": "Chemistry 1 Honors",
+       "course_ids": [
+        "chemistry-1-honors"
+       ]
+      },
+      "english": {
+       "text": "AICE General Paper",
+       "course_ids": [
+        "aice-general-paper"
+       ]
+      },
+      "math": {
+       "text": "Geometry Honors",
+       "course_ids": [
+        "geometry-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 1",
+       "course_ids": [
+        "spanish-1"
+       ]
+      },
+      "media_social": {
+       "text": "Digital Media 1",
+       "course_ids": [
+        "digital-media-1"
+       ]
+      }
+     },
+     "10": {
+      "pathway": {
+       "text": "Human Body Systems",
+       "course_ids": [
+        "human-body-systems"
+       ]
+      },
+      "science": {
+       "text": "AP Biology",
+       "course_ids": [
+        "ap-biology"
+       ]
+      },
+      "english": {
+       "text": "English 10 Honors",
+       "course_ids": [
+        "english-2-honors"
+       ]
+      },
+      "math": {
+       "text": "Algebra 2 Honors",
+       "course_ids": [
+        "algebra-2-honors"
+       ]
+      },
+      "spanish_research": {
+       "text": "Spanish 2",
+       "course_ids": [
+        "spanish-2"
+       ]
+      },
+      "media_social": {
+       "text": "AP World History",
+       "course_ids": [
+        "ap-world-history"
+       ]
+      }
+     },
+     "11": {
+      "pathway": {
+       "text": "Medical Interventions",
+       "course_ids": [
+        "medical-interventions"
+       ]
+      },
+      "science": {
+       "text": "AP Chemistry",
+       "course_ids": [
+        "ap-chemistry"
+       ]
+      },
+      "english": {
+       "text": "AP English Language",
+       "course_ids": [
+        "ap-english-language"
+       ]
+      },
+      "math": {
+       "text": "AP Precalculus",
+       "course_ids": [
+        "ap-precalculus"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Seminar",
+       "course_ids": [
+        "ap-seminar"
+       ]
+      },
+      "media_social": {
+       "text": "AP US History",
+       "course_ids": [
+        "ap-us-history"
+       ]
+      }
+     },
+     "12": {
+      "pathway": {
+       "text": "Biomedical Innovation",
+       "course_ids": [
+        "biomedical-innovation"
+       ]
+      },
+      "science": {
+       "text": "AP Environmental Science",
+       "course_ids": [
+        "ap-environmental-science"
+       ]
+      },
+      "english": {
+       "text": "AP English Literature",
+       "course_ids": [
+        "ap-english-literature"
+       ]
+      },
+      "math": {
+       "text": "AP Calculus AB",
+       "course_ids": [
+        "ap-calculus-ab-bc"
+       ]
+      },
+      "spanish_research": {
+       "text": "AP Research",
+       "course_ids": [
+        "ap-research"
+       ]
+      },
+      "media_social": {
+       "text": "AP Government / AP Microeconomics",
+       "course_ids": [
+        "ap-us-government",
+        "ap-microeconomics"
+       ]
+      }
+     }
+    },
+    "leads_to": [
+     "dentists-general",
+     "dietitians-and-nutritionists",
+     "physician-assistants",
+     "veterinarians",
+     "biologists"
+    ]
+   }
+  ]
+ }
+}
