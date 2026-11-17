@@ -70,8 +70,11 @@ def test_site_work_kept_for_older_student_and_for_program_for_their_age():
     older = {"next_steps": [{"title": "Volunteer at a hospital", "why": "", "how": "", "resource": None}]}
     assert plan_service.keep_age_appropriate(older, opportunities(), "11th grade") == []
 
-    approved = {"next_steps": [{"title": "Volunteer at a hospital", "why": "", "how": "", "resource": {"id": "x", "title": "Teen Volunteers", "url": "u", "description": "For ages 14-16 and 9th graders.", "tags": []}}]}
-    assert plan_service.keep_age_appropriate(approved, opportunities(), "9th grade") == []
+    teen = {"id": "teen", "section": "programs", "section_label": "Programs", "title": "Teen Volunteers", "url": "https://t.org", "description": "Open to 9th graders.", "tags": []}
+    approved = {"next_steps": [{"title": "Volunteer at a hospital", "why": "", "how": "", "resource": "teen"}]}
+    plan_service._attach_opportunities(approved, [teen])
+    assert "tags" not in approved["next_steps"][0]["resource"]
+    assert plan_service.keep_age_appropriate(approved, [teen], "9th grade") == []
 
 
 def test_removed_award_leaves_no_stray_number_or_orphan_detail():
@@ -98,3 +101,58 @@ def test_sources_list_only_named_awards():
 
     kept = scholarship_lookup.prune_cited("Only the FSU Garnet Scholarship.", [{"id": "SCH1", "title": "FSU Garnet Scholarship", "url": url}, {"id": "SCH2", "title": "FSU Presidential Scholars", "url": url}], awards)
     assert [source["id"] for source in kept] == ["SCH1"]
+
+
+def test_no_replacement_available_keeps_three_steps():
+    content = {"next_steps": [{"title": "Intern at a chemical plant", "why": "", "how": "", "resource": None}] + [{"title": f"Step {i}", "why": "w", "how": "h"} for i in range(2)]}
+    plan_service.keep_age_appropriate(content, [], "9th grade")
+
+    assert len(content["next_steps"]) == 3 and "plant" not in str(content)
+
+
+def test_pathway_site_work_sentence_removed_for_9th_grader():
+    pathway = {"certifications": [{"name": "X", "why": "Good start. Volunteer at a chemical plant this summer."}]}
+    plan_service.clean_pathway_site_work(pathway, "9th grade")
+
+    assert pathway["certifications"][0]["why"] == "Good start."
+
+
+def test_grade_forms():
+    assert plan_service._step_grade({"title": "Take Chemistry in grade 10"}) == 10
+    assert plan_service._step_grade({"title": "Take Chemistry in 10th-grade"}) == 10
+
+
+def test_trusted_adult_detail_line_survives_removed_item():
+    reply = "1. **FIU Merit**: big award.\n   - Talk to a trusted adult or your school counselor about how you feel.\n2. Good."
+    out = grounding.edit_sentences(reply, lambda sentence: None if "FIU Merit" in sentence or "big award" in sentence else sentence)
+
+    assert "trusted adult" in out
+
+
+def test_sourced_award_in_indented_sub_bullet_survives():
+    from app.services import scholarship_answers
+
+    awards = [{"name": "Presidential Scholarship", "for": "", "source_url": "https://admissions.ufl.edu/cost-and-aid/scholarships/", "as_of": "2026-10-26", "origin": "cache"}]
+    reply = "Here are some:\n1. UF:\n   - Presidential Scholarship helps with costs.\n   Presidential Scholarship is for strong students."
+    out, removed = scholarship_answers.remove_unsourced_awards(reply, awards)
+
+    assert out == reply and not removed
+    assert [source["title"] for source in scholarship_lookup.cited_sources(out, awards)] == ["Presidential Scholarship"]
+    assert len(scholarship_lookup.prune_cited(out, [{"id": "SCH1", "title": "Presidential Scholarship", "url": "u"}], awards)) == 1
+
+
+def test_sourced_sub_bullet_stays_when_parent_item_is_removed():
+    reply = "1. **Fake Award**: big money.\n   - Presidential Scholarship at UF.\n   Gives money."
+    out = grounding.edit_sentences(reply, lambda sentence: None if "Fake Award" in sentence or "big money" in sentence else sentence)
+
+    assert "Presidential Scholarship" in out and "Gives money" not in out
+
+
+def test_scholarship_question_never_becomes_page_menu():
+    from app.services import record_updates
+
+    raw = {"actions": [{"action": "open_page", "value": "scholarships", "evidence": "scholarships"}]}
+    message = "What scholarships could help me pay for college if I want to be a process engineer?"
+
+    assert record_updates.validate_actions(raw, message) == []
+    assert record_updates.validate_actions({"actions": [{"action": "open_page", "value": "quiz", "evidence": "open the quiz"}]}, "Open the quiz") != []

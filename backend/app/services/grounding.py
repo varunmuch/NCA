@@ -392,6 +392,23 @@ def tidy_markup(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(line for line in out if line != REMOVED)).strip()
 
 
+def _protected(line: str) -> bool:
+    """Crisis help, a trusted-adult line or the check-in sentence is never dropped with a removed item."""
+
+    from app.services import safety
+
+    return bool(SAFETY.search(line) or safety.TRUSTED_ADULT.search(line) or "check in with you" in line.lower())
+
+
+AWARD_WORDS = re.compile(r"\b(?:scholarship|scholars|award|grant|fellowship|merit|program)\b", re.IGNORECASE)
+
+
+def _own_item(line: str) -> bool:
+    """A sub-bullet, or a line that names an award, is its own item: it goes only by its own sentences, never with its parent."""
+
+    return bool(re.match(r"^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+\S", line) or AWARD_WORDS.search(line))
+
+
 def edit_sentences(reply: str, edit) -> str:
     """
     Apply edit(sentence) -> str | None to every sentence, line by line (None removes it; a crisis
@@ -405,12 +422,14 @@ def edit_sentences(reply: str, edit) -> str:
     for line in reply.split("\n"):
         indent = len(line) - len(line.lstrip())
 
-        if orphan_indent >= 0 and line.strip() and indent > orphan_indent and not SAFETY.search(line):
+        if orphan_indent >= 0 and line.strip() and indent > orphan_indent and not _protected(line) and not _own_item(line):
             out_lines.append(REMOVED)
             changed = True
             continue
 
-        orphan_indent = -1
+        if not (orphan_indent >= 0 and line.strip() and indent > orphan_indent):
+            orphan_indent = -1
+
         bullet = re.match(r"^(\s*(?:[-*\u2022]|\d{1,2}[.)])\s+)", line)
         prefix = bullet.group(1) if bullet else ""
         sentences = SENTENCE_END.split(line[len(prefix):])

@@ -119,7 +119,7 @@ Rules:
 - careers: at most 3, each a slug from the Career catalog candidates list, with why in the student's own terms. The app adds official pay and education for each one, so never write pay, salaries, percentages, statistics, costs, deadlines, dates, admission requirements, or program and scholarship names anywhere in the plan.
 - this_year: up to 3 periods (like "This fall", "This spring", "This summer") with up to 3 steps each.
 - Be concrete, like a counselor who knows the programs. Every step (in next_steps and this_year) names exactly what to do. When it involves a program, competition, hackathon, club, course or website, pick one from the Opportunities list, put its id in resource, and name it in the text ("Register for a spring hackathon on the Hack Club high school directory"). Never write "a local hackathon", "a coding competition", "online tutorials" or "a club" without naming one. resource is "" when no listed opportunity fits.
-- Age and safety: for a 9th grader or a student under 16, never suggest volunteering, working, interning or shadowing at a plant, factory, lab, hospital or other work site. Pick a club, class, competition or online program from the Opportunities list instead.
+- Age and safety: for a student in 9th grade or younger, never suggest volunteering, working, interning or shadowing at a plant, factory, lab, hospital or other work site. Pick a club, class, competition or online program from the Opportunities list instead.
 - Each step's why must be about that step's own title, not another step.
 - You ARE the student's counselor. Never tell them to ask, see or talk to a counselor (or "your school") about classes: name the exact NeoCity Academy class from the School classes list ("Request AP Computer Science Principles for next year"), and say why it fits.
 - how: one or two sentences with the first action, when to do it (month or season), the cost (free or low cost when that's true) and roughly how much time it takes. Don't invent dates, prices or event names that aren't in the list.
@@ -453,7 +453,7 @@ def replace_counselor_referrals(content: dict, scope: dict | None = None) -> Non
 
 # ---- order and age rules for steps (code, not left to the model) ----------------------------------------
 
-STEP_GRADE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\s+grade\b", re.IGNORECASE)
+STEP_GRADE = re.compile(r"\b(?:(\d{1,2})(?:st|nd|rd|th)[\s-]+grade|grade\s+(\d{1,2}))\b", re.IGNORECASE)
 WORK_WORDS = re.compile(r"\b(?:volunteer\w*|intern(?:ship)?s?|job[- ]shadow\w*|shadow\w*|part[- ]time|apprentice\w*|work(?:ing)?\s+(?:at|in|for)|job)\b", re.IGNORECASE)
 SITE_WORDS = re.compile(
     r"\b(?:plants?|factor(?:y|ies)|facilit(?:y|ies)|manufactur\w*|refiner(?:y|ies)|industrial|labs?|laborator(?:y|ies)|hospitals?|clinics?|warehouses?|mills?|processing|power station|job ?sites?|construction)\b",
@@ -469,7 +469,7 @@ def _step_text(step: dict) -> str:
 def _step_grade(step: dict) -> int | None:
     match = STEP_GRADE.search(step.get("title") or step.get("text") or "")
 
-    return int(match.group(1)) if match else None
+    return int(match.group(1) or match.group(2)) if match else None
 
 
 def order_steps(content: dict, grade_level: str) -> None:
@@ -488,6 +488,34 @@ def order_steps(content: dict, grade_level: str) -> None:
 
     content["next_steps"] = sorted(steps, key=key)
     content["next_three_actions"] = [step["title"] for step in content["next_steps"]]
+
+
+SAFE_STEPS = (
+    {"title": "List two school clubs or classes you could try this term", "why": "Trying things at school helps you find what you enjoy before you choose a path.", "how": "Write them down this week, then pick one to try. It takes about 15 minutes."},
+    {"title": "Ask a teacher what they like most about their subject", "why": "Hearing from people you know is a safe way to learn about careers.", "how": "Pick a teacher this month and ask one question after class."},
+    {"title": "Add what you have done so far to your resume", "why": "A resume you start now is easy to build on each year.", "how": "Set aside 20 minutes this week to list your classes, clubs and projects."},
+)
+
+
+def clean_pathway_site_work(pathway: dict, grade_level: str) -> None:
+    """The same age rule for the model-written pathway sentences: a sentence sending a young student to work at a site goes."""
+
+    grade = plan_stages.grade_number(grade_level)
+
+    if grade is None or grade > 9:
+        return
+
+    def edit(sentence: str) -> str | None:
+        return None if WORK_WORDS.search(sentence) and SITE_WORDS.search(sentence) else sentence
+
+    def walk(node) -> None:
+        for key, value in (node.items() if isinstance(node, dict) else enumerate(node)):
+            if isinstance(value, str) and key in {"why", "summary", "description"}:
+                node[key] = grounding.edit_sentences(value, edit)
+            elif isinstance(value, (dict, list)):
+                walk(value)
+
+    walk(pathway)
 
 
 def _site_work_step(step: dict) -> bool:
@@ -509,10 +537,14 @@ def keep_age_appropriate(content: dict, opportunities: list[dict], grade_level: 
     if grade is None or grade > 9:
         return []
 
-    def allowed(step: dict) -> bool:
-        resource = step.get("resource")
+    by_id = {item["id"]: item for item in opportunities}
 
-        return isinstance(resource, dict) and bool(AGE_OK.search(" ".join([resource.get("description", ""), *(resource.get("tags") or [])])))
+    def allowed(step: dict) -> bool:
+        # Attached resources carry no tags: read them from the approved list by id.
+        resource = step.get("resource")
+        item = by_id.get(resource.get("id", "")) if isinstance(resource, dict) else None
+
+        return item is not None and bool(AGE_OK.search(" ".join([item.get("description", ""), *(item.get("tags") or [])])))
 
     def pick(used: set[str]) -> dict | None:
         safe = [item for item in opportunities if not (WORK_WORDS.search(item["title"]) and SITE_WORDS.search(item["title"]))]
@@ -529,6 +561,10 @@ def keep_age_appropriate(content: dict, opportunities: list[dict], grade_level: 
         return {value.get("id", "")} if isinstance(value, dict) else set()
 
     used: set[str] = set()
+    fallbacks = list(SAFE_STEPS)
+
+    def generic() -> dict:
+        return dict(fallbacks.pop(0) if fallbacks else SAFE_STEPS[0])
 
     for step in content.get("next_steps", []):
         used |= named(step)
@@ -556,9 +592,9 @@ def keep_age_appropriate(content: dict, opportunities: list[dict], grade_level: 
                     }
                 )
             else:
-                step["title"] = ""
-
-    content["next_steps"] = [step for step in content.get("next_steps", []) if (step.get("title") or "").strip()]
+                # Never fewer than 3 next steps: a generic, safe step takes its place.
+                fallback = generic()
+                step.update({"title": fallback["title"], "why": fallback["why"], "how": fallback["how"], "resource": None})
 
     for period in content.get("this_year", []):
         kept = []
@@ -571,6 +607,9 @@ def keep_age_appropriate(content: dict, opportunities: list[dict], grade_level: 
                 if item:
                     used.add(item["id"])
                     kept.append({"text": f"Explore {item['title']}", "how": item.get("description", ""), "resource": resource(item)})
+                else:
+                    fallback = generic()
+                    kept.append({"text": fallback["title"], "how": fallback["how"], "resource": None})
             else:
                 kept.append(step)
 
@@ -772,6 +811,9 @@ async def _generate_content(
         except LLMError:
             # The plan is still useful without the pathway; it can be rebuilt.
             logger.warning("Pathway for %s could not be built", focus)
+
+    if content.get("pathway"):
+        clean_pathway_site_work(content["pathway"], grade_level)
 
     replace_counselor_referrals(content, scope)
     track_check.clean_plan(content, scope)

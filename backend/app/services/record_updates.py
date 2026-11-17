@@ -215,6 +215,13 @@ def validate_actions(raw: dict, message: str) -> list[dict]:
         if value.lower() in {"it", "that", "this", "that one", "this one", "that career", "this career", "them"}:
             value = ""
 
+        # A scholarship question is answered, never turned into a "which page should I open?" menu.
+        if action == "open_page":
+            from app.services import scholarship_lookup
+
+            if scholarship_lookup.is_scholarship_question(message) and not OPEN_WORDS.search(message):
+                continue
+
         # A checklist step needs checklist words, so "add more AP classes"
         # (a plan change) isn't mistaken for a to-do.
         if action == "add_step" and not re.search(r"checklist|remind|to.?do|my plan|my path|to the plan|steps?\b", message, re.IGNORECASE):

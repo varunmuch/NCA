@@ -1290,7 +1290,7 @@ async def _turn_events(
 
             unknown = []
 
-            if context.get("scholarship_question"):
+            if context.get("scholarship_question") and not care:
                 awards = context.get("scholarship_awards") or []
                 names = [*scholarship_lookup.cached_names(), *(award["name"] for award in awards)]
                 output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names)
