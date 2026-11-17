@@ -543,6 +543,10 @@ AWARD_NOUNS = re.compile(r"\s+(?:scholarship|scholars|grant|fellowship|award)s?$
 MAY_QUALIFY = re.compile(r"\b(?:may|might|could)\s+(?:qualify|be\s+eligible|be\s+able)\b", re.IGNORECASE)
 
 
+# UF, UCF, FIU, FSU, USF: used when no college is named and none matches the student's goal.
+DEFAULT_COLLEGES = ("134130", "132903", "133951", "134097", "137351")
+
+
 def is_sourced(award: dict) -> bool:
     """An award is backed only by an allow-listed source URL and a date: fetched_at when live, as_of when cached."""
 

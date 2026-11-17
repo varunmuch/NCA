@@ -294,6 +294,30 @@ def ground_reply(
     return text, removed
 
 
+# ---- links ----------------------------------------------------------------------------------------
+
+MD_LINK = re.compile(r"!?\[([^\]\n]{0,200})\]\(\s*([^)\s]*)[^)]*\)")
+
+
+def neutralize_links(reply: str) -> str:
+    """
+    Markdown links become plain text before grounding: chat shows text, not markdown, and a path
+    the model made up ("/career/x") is not an app route. A link to a web address keeps the
+    address after its label, where the url check can ground it or remove the sentence. A relative
+    path keeps only the label.
+    """
+
+    def swap(match: re.Match) -> str:
+        label, target = match.group(1).strip(), match.group(2)
+
+        if re.match(r"(?:https?://|www\.)", target, re.IGNORECASE):
+            return f"{label} ({target})" if label and label != target else target
+
+        return label
+
+    return MD_LINK.sub(swap, reply or "")
+
+
 # ---- whole-sentence edits and clean-up ------------------------------------------------------------
 
 REMOVED = "\x00"  # stands for a line whose every sentence was removed, until tidy_markup has run

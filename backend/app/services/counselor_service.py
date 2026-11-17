@@ -397,6 +397,8 @@ def _validate_output(
     if corpus is not None:
         # Every catalog career, not only this turn's sources: a figure given
         # for any named career must be that career's own.
+        # Markdown links never reach a student: the chat shows plain text, and a model-made path is not a route.
+        reply = grounding.neutralize_links(reply)
         reply, removed = grounding.ground_reply(reply, corpus, list(career_catalog.career_scopes()), recalled=recalled)
 
         # Chat-quality checks (never passed on a care turn): career facts match this turn's data, no unbacked action claims.
@@ -472,7 +474,10 @@ def _validate_output(
         "title": output.get("conversation_title", "").strip(),
         "careers_mentioned": [str(phrase).strip()[:60] for phrase in output.get("careers_mentioned") or [] if str(phrase).strip()][:3],
         "plan_change": str(output.get("plan_change") or "").strip()[:200],
-        "sources": [{"id": source["id"], "title": source["title"], "url": source["url"]} for source in cited],
+        "sources": [
+            {"id": source["id"], "title": source["title"], "url": source["url"], **({"as_of": source["as_of"]} if source.get("as_of") else {})}
+            for source in cited
+        ],
         "grounding": {"removed": [{"kind": claim["kind"], "text": claim["text"]} for claim in removed]},
     }
 
@@ -1292,6 +1297,7 @@ async def _turn_events(
                 # Every award named needs a dated, allow-listed source from this turn, or its sentence goes.
                 output["reply"], _ = scholarship_answers.remove_unsourced_awards(output["reply"], awards, context.get("scholarship_corpus", ""))
                 output["reply"] = scholarship_answers.ensure_may_qualify(output["reply"], awards)
+                output["reply"] = scholarship_answers.ensure_where_to_check(output["reply"], awards, scholarship_lookup.named_colleges(text))
                 output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], awards)]
 
                 # An award that is in neither the cache nor this turn's pages is answered in code, never treated as real.
@@ -1670,9 +1676,12 @@ def _scholarship_colleges(context: dict, text: str) -> list[str]:
         majors = target_majors(record, context.get("profile") or {})
         cards = college_match.colleges_for_majors(majors, record, limit=7) if majors else []
         known = college_match.scholarships_data()["colleges"]
-        return [card["id"] for card in cards if card["id"] in known][: scholarship_lookup.MAX_PAGES]
+        matched = [card["id"] for card in cards if card["id"] in known][: scholarship_lookup.MAX_PAGES]
     except Exception:
-        return []
+        matched = []
+
+    # No major matched (a goal like "Process Engineer" may have none): the Florida schools most students ask about.
+    return matched or [cid for cid in scholarship_lookup.DEFAULT_COLLEGES if cid in scholarship_lookup._data()["colleges"]][: scholarship_lookup.MAX_PAGES]
 
 
 async def run_turn(

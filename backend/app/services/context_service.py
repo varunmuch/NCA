@@ -460,6 +460,8 @@ def build_sources(candidates: list[dict], limit: int = MAX_SOURCES) -> list[dict
             continue
 
         number = len(sources) + 1
+        # The catalog's retrieval date, so the Sources line can say when the figures were gathered.
+        as_of = (career_catalog.career_facts(career["slug"]) or {}).get("retrieved") or ""
         text = (
             f"{career['title']}. {career['description']} "
             f"Education: {career.get('education_summary') or 'not listed'} "
@@ -477,6 +479,7 @@ def build_sources(candidates: list[dict], limit: int = MAX_SOURCES) -> list[dict
                 "slug": career["slug"],
                 "career_title": career["title"],
                 "text": text,
+                **({"as_of": as_of} if as_of else {}),
             }
         )
 

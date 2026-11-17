@@ -360,3 +360,14 @@ def ensure_may_qualify(reply: str, awards: list[dict]) -> str:
         return reply
 
     return reply.rstrip() + " You may qualify for some of these; check each official page."
+
+
+def ensure_where_to_check(reply: str, awards: list[dict], college_ids: list[str] | None = None) -> str:
+    """When no sourced award is named, say so plainly and where to check, in code; never a model-made "which page" question."""
+
+    names = [award["name"] for award in awards if scholarship_lookup.is_sourced(award)] + state_names()
+
+    if any(scholarship_lookup.mentions_award(reply, name) for name in names):
+        return reply
+
+    return (reply.rstrip() + "\n\nI don't have a sourced scholarship to name for that. " + where_to_check(college_ids)).strip()
