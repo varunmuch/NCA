@@ -332,6 +332,8 @@ async def ensure_career(text: str) -> dict:
     if not looks_like_a_job(phrase):
         return {"result": "rejected", "reason": "not a job title"}
 
+    # "process engineering" -> "process engineer", the O*NET title.
+    phrase = career_catalog.official_phrase(phrase)
     catalog = career_catalog.load_catalog()
     wanted = career_catalog.normalize_title(phrase)
 
@@ -361,8 +363,11 @@ async def ensure_career(text: str) -> dict:
             return {"result": "existing", "slug": store["aliases"][phrase]}
 
         by_code = career_catalog.load_catalog()["by_code"]
-        # Prefer an occupation we already have; otherwise the most reported.
-        choice = next((item for item in official if item["code"] in by_code), official[0])
+        # The occupation O*NET reports the title for most (see official_titles),
+        # even if a less fitting occupation lists it as a sample title: that
+        # one never takes the title's page ("Process Engineer" is not a
+        # Bioengineer).
+        choice = official[0]
         parent = by_code.get(choice["code"])
 
         try:

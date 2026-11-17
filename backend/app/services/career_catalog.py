@@ -32,6 +32,27 @@ def normalize_title(text: str) -> str:
     return " ".join(word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word for word in words)
 
 
+def official_phrase(phrase: str) -> str:
+    """
+    The official O*NET title a student's phrasing points to: "process
+    engineering" -> "process engineer". Unchanged when the phrase is already
+    an official title or has no official form.
+    """
+
+    if official_titles(phrase):
+        return phrase
+
+    words = phrase.split()
+
+    if words and words[-1] == "engineering":
+        candidate = " ".join([*words[:-1], "engineer"])
+
+        if official_titles(candidate):
+            return candidate
+
+    return phrase
+
+
 @lru_cache(maxsize=1)
 def _title_index() -> dict[str, list[tuple[str, str, int]]]:
     index: dict[str, list[tuple[str, str, int]]] = {}
@@ -57,9 +78,16 @@ def _title_index() -> dict[str, list[tuple[str, str, int]]]:
 
 def official_titles(phrase: str) -> list[dict]:
     """
-    The O*NET occupations that list this exact job title, most-reported
-    first: [{"code", "title", "sources"}]. Empty when it isn't an official
-    title ("unicorn wrangler").
+    The O*NET occupations that list this exact job title, best match first:
+    [{"code", "title", "sources"}]. Empty when it isn't an official title
+    ("unicorn wrangler").
+
+    "sources" is column 4 of onet_job_titles.tsv: how many O*NET data
+    sources (incumbent surveys, employer postings and so on) reported that
+    title for that occupation. A title listed under several occupations
+    ("Process Engineer" is under five) belongs most to the one with the most
+    sources, so that one is first. Ties break on the lowest O*NET code, so
+    the answer never changes between runs.
     """
 
     best: dict[str, dict] = {}

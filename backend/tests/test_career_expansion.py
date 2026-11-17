@@ -115,3 +115,40 @@ def test_additions_are_capped_per_day(store, monkeypatch):
     assert run("dental hygienist") == {"result": "rejected", "reason": "daily limit"}
     # A page within an occupation we have falls back to that occupation.
     assert run("AI engineer") == {"result": "alias", "slug": "computer-and-information-research-scientists"}
+
+
+def test_title_under_several_occupations_goes_to_the_most_reported():
+    top = career_catalog.official_titles("Process Engineer")
+
+    assert top[0]["code"] == "17-2041.00"
+    assert top[0]["sources"] == 4
+    assert [item["code"] for item in top[:2]] == ["17-2041.00", "17-2131.00"]  # tie: lowest code
+    assert career_catalog.official_phrase("process engineering") == "process engineer"
+    assert career_catalog.official_phrase("unicorn engineering") == "unicorn engineering"
+
+
+@pytest.mark.parametrize("phrase", ["process engineering", "Process Engineer"])
+def test_process_engineering_gets_chemical_engineers_data_not_bioengineers(store, phrase, monkeypatch):
+    async def details(code):
+        store.append(code)
+        return {**copy.deepcopy(DETAIL), "OnetCode": code, "OnetTitle": "Chemical Engineers", "AlternateTitles": []}
+
+    monkeypatch.setattr(expansion.careeronestop, "details", details)
+    result = run(phrase)
+    assert store == ["17-2041.00"]
+    page = career_catalog.load_catalog()["by_slug"][result["slug"]]
+
+    assert result["result"] == "added"
+    assert page["onet_code"] == "17-2041.00"
+    assert page["title"] == "Process Engineer"
+    assert page["variant_of"] != "bioengineers-and-biomedical-engineers"
+    assert "Chemical Engineers" in page["official_note"]
+    assert run("process engineering")["result"] == "existing"
+
+
+def test_existing_correct_match_and_fake_title_still_behave(store):
+    title = career_catalog.load_catalog()["careers"][0]["title"]
+    assert run(title)["result"] == "existing"
+    assert run("unicorn wrangler")["result"] == "rejected"
+    assert run("unicorn engineering")["result"] == "rejected"
+    assert store == []
