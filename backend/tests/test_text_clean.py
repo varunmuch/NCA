@@ -44,3 +44,34 @@ def test_nested_structures_are_cleaned():
 
 def test_normal_words_with_one_underscore_survive():
     assert plain_text("Use snake_case names") == "Use snake_case names"
+
+
+def test_fit_sentences_trims_only_at_a_sentence_end():
+    from app.services.text_clean import fit_sentences
+
+    text = "I used your grades and goals. I did not see your test scores yet. You told me you want to focus on college prep and to"
+
+    out = fit_sentences(text, 80)
+
+    assert out == "I used your grades and goals. I did not see your test scores yet."
+    assert fit_sentences("Short one.", 80) == "Short one."
+    # A single long finished sentence is kept whole, never cut.
+    long_one = "This sentence is longer than the limit but it is finished."
+    assert fit_sentences(long_one, 20) == long_one
+
+
+def test_plan_fields_are_trimmed_at_sentence_ends():
+    from app.services import plan_service
+
+    content = {
+        "based_on": "I used your grades and clubs. You still need service hours and a test plan. I will help you focus on college prep and to",
+        "summary": "x",
+        "next_steps": [{"title": "t", "why": "Your A in math is strong. " * 12 + "It keeps going and", "how": "ok"}],
+        "this_year": [{"period": "p", "steps": [{"text": "Join the club. " * 12 + "Then dr", "how": "ok"}]}],
+    }
+
+    plan_service._fit_lengths(content)
+
+    assert content["based_on"].endswith("test plan.") and len(content["based_on"]) <= 240
+    assert content["next_steps"][0]["why"].endswith(".") and len(content["next_steps"][0]["why"]) <= 220
+    assert content["this_year"][0]["steps"][0]["text"].endswith(".")

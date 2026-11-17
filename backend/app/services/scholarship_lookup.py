@@ -539,14 +539,37 @@ def enforce_wording(reply: str, award_names: list[str]) -> str:
     return "\n".join(line for line in out_lines if line.strip()).strip() or FALLBACK
 
 
+AWARD_NOUNS = re.compile(r"\s+(?:scholarship|scholars|grant|fellowship|award)s?$", re.IGNORECASE)
+MAY_QUALIFY = re.compile(r"\b(?:may|might|could)\s+(?:qualify|be\s+eligible|be\s+able)\b", re.IGNORECASE)
+
+
+def is_sourced(award: dict) -> bool:
+    """An award is backed only by an allow-listed source URL and a date: fetched_at when live, as_of when cached."""
+
+    date = award.get("fetched_at") if award.get("origin") == "live" else award.get("as_of")
+
+    return bool(date) and allowed(award.get("source_url") or "")
+
+
+def mentions_award(text: str, name: str) -> bool:
+    """The full name, or its name without a trailing 'Scholarship' (two words or more), so 'FIU Merit' counts."""
+
+    stem = AWARD_NOUNS.sub("", name).strip()
+
+    return _mentions(text, name) or (len(stem.split()) >= 2 and _mentions(text, stem))
+
+
 def cited_sources(reply: str, awards: list[dict]) -> list[dict]:
-    """Sources entries for awards the reply names: live ones carry fetched_at, cached ones as_of."""
+    """Sources entries for sourced awards the reply names: live ones carry fetched_at, cached ones as_of. An undated award is never cited."""
 
     sources = []
     seen = set()
 
     for award in awards:
-        if award["name"] in seen or not (_mentions(reply, award["name"]) or (award.get("source_url") and award["source_url"] in reply)):
+        if award["name"] in seen or not is_sourced(award):
+            continue
+
+        if not (mentions_award(reply, award["name"]) or (award.get("source_url") and award["source_url"] in reply)):
             continue
 
         seen.add(award["name"])

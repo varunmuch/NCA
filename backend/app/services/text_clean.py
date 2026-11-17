@@ -63,6 +63,38 @@ def whole_sentences(text: str) -> str:
     return text[: cut + 1].strip() if cut > 0 else text
 
 
+def fit_sentences(text: str, limit: int) -> str:
+    """
+    Shorten to `limit` characters at a sentence end, never mid-sentence.
+    Limits are guards: the model may run past them, and we then keep whole
+    sentences that fit. If even the first sentence is longer than the limit,
+    keep it whole; a long finished sentence beats a cut one. Text a length
+    cap cut off (no closing mark) loses its fragment when an earlier
+    sentence exists.
+    """
+
+    text = " ".join((text or "").split())
+
+    if len(text) <= limit:
+        return whole_sentences(text)
+
+    sentences = [part.strip() for part in re.findall(r".+?(?:[.!?\u2026][\"'\u201d\u2019)]{0,2}(?=\s|$)|$)", text) if part.strip()]
+    kept: list[str] = []
+
+    for sentence in sentences:
+        if len(" ".join(kept + [sentence])) > limit:
+            break
+
+        kept.append(sentence)
+
+    if not kept:
+        kept = sentences[:1]
+
+    out = " ".join(kept)
+
+    return out if SENTENCE_END.search(out) or len(kept) == len(sentences) == 1 else whole_sentences(out)
+
+
 # Scripts the model slips into English text, by Unicode range.
 SCRIPTS = {
     "cjk": "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff66-\uff9f",

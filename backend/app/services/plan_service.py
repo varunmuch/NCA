@@ -48,8 +48,14 @@ def _items(properties: dict, required: list[str], max_items: int) -> dict:
     }
 
 
+# Schema length is a guard, not the display limit: a tight maxLength cuts
+# a sentence off mid-word. The model gets this much room, and
+# _fit_lengths then trims to the real limit at a sentence end.
+GUARD_FACTOR = 2
+
+
 def _text(max_length: int) -> dict:
-    return {"type": "string", "maxLength": max_length}
+    return {"type": "string", "maxLength": max_length * GUARD_FACTOR}
 
 
 # Plans written since Phase 5 (content["schema"] == 2). Older plans keep
@@ -228,6 +234,44 @@ def _ground_plan(content: dict, corpus: str) -> list[dict]:
                     item[subkey] = clean(item[subkey])
 
     return removed
+
+
+# Display limits for the prose fields (what _text() was given before the guard).
+PLAN_LIMITS = {
+    "summary": 300,
+    "based_on": 240,
+    "next_steps": {"why": 220, "how": 260},
+    "careers": {"why": 220},
+    "this_year": {"steps": {"text": 160, "how": 240}},
+    "high_school": {"focus": 160},
+    "after_high_school": {"description": 220},
+    "skills": {"how": 180},
+}
+
+
+def _fit_lengths(content: dict) -> None:
+    """Trim every plan text field to its limit at a sentence end, never mid-sentence."""
+
+    def fit(node, limits) -> None:
+        if isinstance(limits, int):
+            return
+
+        for item in node if isinstance(node, list) else []:
+            if not isinstance(item, dict):
+                continue
+
+            for key, limit in limits.items():
+                if isinstance(limit, int) and isinstance(item.get(key), str):
+                    item[key] = text_clean.fit_sentences(item[key], limit)
+                elif isinstance(limit, dict):
+                    fit(item.get(key), limit)
+
+    for key, limit in PLAN_LIMITS.items():
+        if isinstance(limit, int):
+            if isinstance(content.get(key), str):
+                content[key] = text_clean.fit_sentences(content[key], limit)
+        else:
+            fit(content.get(key), limit)
 
 
 def _whole_words(text: str, limit: int) -> str:
@@ -432,6 +476,7 @@ def relink_opportunities(content: dict) -> None:
 def _clean_content(raw: dict, grade_level: str, corpus: str) -> dict:
     content = copy.deepcopy(raw)
     removed = _ground_plan(content, corpus)
+    _fit_lengths(content)
 
     steps = [step for step in content.get("next_steps", []) if step.get("title", "").strip()][:3]
     cards = []

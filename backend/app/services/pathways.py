@@ -14,7 +14,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from app.services import career_catalog, careeronestop, school_courses, tracks
+from app.services import career_catalog, careeronestop, school_courses, text_clean, tracks
 
 logger = logging.getLogger(__name__)
 
@@ -383,11 +383,17 @@ def candidates_text(found: dict) -> str:
     return "\n".join(lines)
 
 
+def _fit(text: str, limit: int) -> str:
+    """Schema lengths are guards; trim to the real limit at a sentence end."""
+
+    return text_clean.fit_sentences(text, limit)
+
+
 def schema(found: dict) -> dict:
     """JSON schema whose enums are the candidate lists, so nothing else can be picked."""
 
     def picks(key_name: str, values: list[str], max_items: int, extra: dict | None = None) -> dict:
-        properties = {key_name: {"type": "string", "enum": values}, "why": {"type": "string", "maxLength": 260}}
+        properties = {key_name: {"type": "string", "enum": values}, "why": {"type": "string", "maxLength": 520}}
         properties.update(extra or {})
 
         return {
@@ -396,7 +402,7 @@ def schema(found: dict) -> dict:
             "items": {"type": "object", "properties": properties, "required": list(properties)},
         }
 
-    properties = {"summary": {"type": "string", "maxLength": 400}}
+    properties = {"summary": {"type": "string", "maxLength": 800}}
     required = ["summary"]
 
     if found["courses"]:
@@ -474,14 +480,14 @@ def attach(raw: dict, found: dict, clean) -> dict:
                 yield item, value
 
     courses = [
-        {"course": course, "grade": item.get("grade", ""), "kind": course_kind(course), "why": clean(item.get("why", ""))}
+        {"course": course, "grade": item.get("grade", ""), "kind": course_kind(course), "why": _fit(clean(item.get("why", "")), 260)}
         for item, course in unique(raw.get("courses"), "course", allowed_courses)
     ]
     courses.sort(key=lambda item: GRADES.index(item["grade"]) if item["grade"] in GRADES else len(GRADES))
     school_courses.describe(courses)
 
     picked_colleges = [
-        {**by_college[college_id], "why": _own_reason(clean(item.get("why", "")), by_college[college_id], found["colleges"])}
+        {**by_college[college_id], "why": _own_reason(_fit(clean(item.get("why", "")), 260), by_college[college_id], found["colleges"])}
         for item, college_id in unique(raw.get("colleges"), "id", by_college)
     ]
 
@@ -495,15 +501,15 @@ def attach(raw: dict, found: dict, clean) -> dict:
     return {
         "career_slug": found["slug"],
         "career_title": (career_catalog.get_career(found["slug"]) or {}).get("title", ""),
-        "summary": clean(raw.get("summary", "")),
+        "summary": _fit(clean(raw.get("summary", "")), 400),
         "courses": courses,
         "majors": [
-            {**by_major[cip], "why": clean(item.get("why", ""))}
+            {**by_major[cip], "why": _fit(clean(item.get("why", "")), 260)}
             for item, cip in unique(raw.get("majors"), "cip", by_major)
         ],
         "colleges": picked_colleges,
         "certifications": [
-            {**by_cert[cert_id], "why": clean(item.get("why", ""))}
+            {**by_cert[cert_id], "why": _fit(clean(item.get("why", "")), 260)}
             for item, cert_id in unique(raw.get("certifications"), "id", by_cert)
         ],
         "education_survey": education_survey(found["code"]),

@@ -303,3 +303,60 @@ def apply_unknown_awards(reply: str, student_text: str, unknown: list[str], coll
         return None if any(name.lower() in sentence.lower() for name in unknown) else sentence
 
     return (code + "\n\n" + grounding.edit_sentences(reply, edit)).strip()
+
+
+# ---- every award named is sourced ---------------------------------------------------------------
+
+def state_names() -> list[str]:
+    """The Bright Futures program and level names (sourced by the state block, not by a college page)."""
+
+    state = (scholarship_lookup._data().get("state") or {}).get("bright_futures") or {}
+
+    return [name for name in [state.get("name", ""), "Bright Futures", *(level["name"] for level in state.get("levels") or [])] if name]
+
+
+def remove_unsourced_awards(reply: str, awards: list[dict], corpus: str = "") -> tuple[str, list[str]]:
+    """
+    Drop each sentence that names an award with no dated, allow-listed source this turn.
+    The model may name any award in the whole cache (it is in grounding's reach) or invent one;
+    only awards in `awards` with a source URL and a fetch or retrieved date, plus the state
+    program, may stay. Returns (reply, names removed).
+    """
+
+    from app.services import grounding
+
+    backed = [award["name"] for award in awards if scholarship_lookup.is_sourced(award)]
+    backed_all = backed + state_names()
+    unbacked = [name for name in [*scholarship_lookup.cached_names(), *(award["name"] for award in awards)] if name not in backed_all]
+    backed_corpus = "\n".join(f"{award['name']} {award['for']} {award['source_url']}" for award in awards if scholarship_lookup.is_sourced(award))
+    page_text = corpus if any(award.get("origin") == "live" and scholarship_lookup.is_sourced(award) for award in awards) else ""
+    removed: list[str] = []
+
+    def edit(sentence: str) -> str | None:
+        bad = [name for name in unbacked if scholarship_lookup.mentions_award(sentence, name) and not any(scholarship_lookup.mentions_award(sentence, ok) for ok in backed_all if ok != name)]
+        bad += unknown_awards(sentence, backed_all, backed_corpus + "\n" + page_text)
+
+        if not bad:
+            return sentence
+
+        removed.extend(bad)
+
+        return None
+
+    out = grounding.edit_sentences(reply, edit)
+
+    return (out if out.strip() else FALLBACK_NO_AWARD), list(dict.fromkeys(removed))
+
+
+FALLBACK_NO_AWARD = "I don't have a sourced scholarship to name for that. Check each college's official scholarship page, or ask your school counselor."
+
+
+def ensure_may_qualify(reply: str, awards: list[dict]) -> str:
+    """A reply that names an award says the student may qualify, in code, never leaving it to the model."""
+
+    names = [award["name"] for award in awards if scholarship_lookup.is_sourced(award)] + state_names()
+
+    if not any(scholarship_lookup.mentions_award(reply, name) for name in names) or scholarship_lookup.MAY_QUALIFY.search(reply):
+        return reply
+
+    return reply.rstrip() + " You may qualify for some of these; check each official page."
