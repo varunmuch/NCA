@@ -573,7 +573,10 @@ def cited_sources(reply: str, awards: list[dict]) -> list[dict]:
         if award["name"] in seen or not is_sourced(award):
             continue
 
-        if not (mentions_award(reply, award["name"]) or (award.get("source_url") and award["source_url"] in reply)):
+        # A page shared by several awards (one college page) proves nothing about the others: name or nothing.
+        shared = sum(1 for other in awards if other.get("source_url") == award.get("source_url"))
+
+        if not (mentions_award(reply, award["name"]) or (shared == 1 and award.get("source_url") and award["source_url"] in reply)):
             continue
 
         seen.add(award["name"])
@@ -587,3 +590,15 @@ def cited_sources(reply: str, awards: list[dict]) -> list[dict]:
         sources.append(entry)
 
     return sources
+
+
+def prune_cited(reply: str, sources: list[dict], awards: list[dict]) -> list[dict]:
+    """After the last edit to the reply: drop an award source (SCH id) whose award the reply no longer names."""
+
+    return [
+        source
+        for source in sources
+        if not str(source.get("id", "")).startswith("SCH")
+        or mentions_award(reply, source.get("title", ""))
+        or (source.get("url") and source["url"] in reply)
+    ]

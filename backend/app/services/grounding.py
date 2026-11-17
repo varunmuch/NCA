@@ -323,7 +323,7 @@ def neutralize_links(reply: str) -> str:
 # ---- whole-sentence edits and clean-up ------------------------------------------------------------
 
 REMOVED = "\x00"  # stands for a line whose every sentence was removed, until tidy_markup has run
-EMPTY_ITEM = re.compile(r"^\s*(?:[-*\u2022]|\d{1,2}[.)])\s*$")
+EMPTY_ITEM = re.compile(r"^\s*(?:[-*\u2022]|\d{1,2}[.)])[\s*_:]*$")
 HEADING = re.compile(r"^\s*(?:#{1,6}\s+\S.*|\*\*[^*\n]{1,60}:\*\*|\*\*[^*\n]{1,60}\*\*:|[^\n]{1,60}:)\s*$")
 NUMBERED = re.compile(r"^(\s*)(\d{1,2})([.)])(\s+.*)$")
 
@@ -400,8 +400,17 @@ def edit_sentences(reply: str, edit) -> str:
 
     out_lines = []
     changed = False
+    orphan_indent = -1  # indent of a list item that was removed; its indented detail lines go with it
 
     for line in reply.split("\n"):
+        indent = len(line) - len(line.lstrip())
+
+        if orphan_indent >= 0 and line.strip() and indent > orphan_indent and not SAFETY.search(line):
+            out_lines.append(REMOVED)
+            changed = True
+            continue
+
+        orphan_indent = -1
         bullet = re.match(r"^(\s*(?:[-*\u2022]|\d{1,2}[.)])\s+)", line)
         prefix = bullet.group(1) if bullet else ""
         sentences = SENTENCE_END.split(line[len(prefix):])
@@ -424,6 +433,9 @@ def edit_sentences(reply: str, edit) -> str:
             out_lines.append(line)
         else:
             out_lines.append(REMOVED)
+
+            if bullet:
+                orphan_indent = indent
 
     return tidy_markup("\n".join(out_lines)) if changed else reply
 

@@ -119,6 +119,8 @@ Rules:
 - careers: at most 3, each a slug from the Career catalog candidates list, with why in the student's own terms. The app adds official pay and education for each one, so never write pay, salaries, percentages, statistics, costs, deadlines, dates, admission requirements, or program and scholarship names anywhere in the plan.
 - this_year: up to 3 periods (like "This fall", "This spring", "This summer") with up to 3 steps each.
 - Be concrete, like a counselor who knows the programs. Every step (in next_steps and this_year) names exactly what to do. When it involves a program, competition, hackathon, club, course or website, pick one from the Opportunities list, put its id in resource, and name it in the text ("Register for a spring hackathon on the Hack Club high school directory"). Never write "a local hackathon", "a coding competition", "online tutorials" or "a club" without naming one. resource is "" when no listed opportunity fits.
+- Age and safety: for a 9th grader or a student under 16, never suggest volunteering, working, interning or shadowing at a plant, factory, lab, hospital or other work site. Pick a club, class, competition or online program from the Opportunities list instead.
+- Each step's why must be about that step's own title, not another step.
 - You ARE the student's counselor. Never tell them to ask, see or talk to a counselor (or "your school") about classes: name the exact NeoCity Academy class from the School classes list ("Request AP Computer Science Principles for next year"), and say why it fits.
 - how: one or two sentences with the first action, when to do it (month or season), the cost (free or low cost when that's true) and roughly how much time it takes. Don't invent dates, prices or event names that aren't in the list.
 - high_school: one short focus for each remaining grade, starting with the current one.
@@ -402,6 +404,8 @@ def _class_step(text: str, pathway_courses: list[dict], used: set[str], scope: d
     return {
         "text": f"Request {course['course']}{when} when you pick classes",
         "how": course.get("description") or course.get("why") or "",
+        # The reason is rebuilt with the title; the old step's reason belonged to a different step.
+        "why": course.get("why") or "This class is on your path toward your goal.",
     }
 
 
@@ -428,7 +432,7 @@ def replace_counselor_referrals(content: dict, scope: dict | None = None) -> Non
             swap = _class_step(text, pathway_courses, used, scope) if CLASS_WORDS.search(text) else None
 
             if swap:
-                steps.append({**(step if isinstance(step, dict) else {}), **swap, "resource": None})
+                steps.append({**(step if isinstance(step, dict) else {}), "text": swap["text"], "how": swap["how"], "resource": None})
 
         period["steps"] = steps
 
@@ -441,7 +445,141 @@ def replace_counselor_referrals(content: dict, scope: dict | None = None) -> Non
             swap = _class_step(step.get("title", ""), pathway_courses, used, scope)
 
             if swap:
-                next_steps[index] = {**step, "title": swap["text"], "how": swap["how"], "resource": None}
+                next_steps[index] = {**step, "title": swap["text"], "why": swap["why"], "how": swap["how"], "resource": None}
+
+    if "next_three_actions" in content:
+        content["next_three_actions"] = [step.get("title", "") for step in next_steps]
+
+
+# ---- order and age rules for steps (code, not left to the model) ----------------------------------------
+
+STEP_GRADE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\s+grade\b", re.IGNORECASE)
+WORK_WORDS = re.compile(r"\b(?:volunteer\w*|intern(?:ship)?s?|job[- ]shadow\w*|shadow\w*|part[- ]time|apprentice\w*|work(?:ing)?\s+(?:at|in|for)|job)\b", re.IGNORECASE)
+SITE_WORDS = re.compile(
+    r"\b(?:plants?|factor(?:y|ies)|facilit(?:y|ies)|manufactur\w*|refiner(?:y|ies)|industrial|labs?|laborator(?:y|ies)|hospitals?|clinics?|warehouses?|mills?|processing|power station|job ?sites?|construction)\b",
+    re.IGNORECASE,
+)
+AGE_OK = re.compile(r"\b(?:9th|ninth|freshm[ae]n|grades?\s*9|9\s*-\s*12|ages?\s*1[3-6]|1[3-6]\+)\b", re.IGNORECASE)
+
+
+def _step_text(step: dict) -> str:
+    return " ".join(str(step.get(key) or "") for key in ("title", "text", "how"))
+
+
+def _step_grade(step: dict) -> int | None:
+    match = STEP_GRADE.search(step.get("title") or step.get("text") or "")
+
+    return int(match.group(1)) if match else None
+
+
+def order_steps(content: dict, grade_level: str) -> None:
+    """Next steps run by when to do them: this month and the current grade first, later grades after (stable)."""
+
+    current = plan_stages.grade_number(grade_level)
+    steps = content.get("next_steps") or []
+
+    if current is None or len(steps) < 2:
+        return
+
+    def key(step: dict) -> int:
+        grade = _step_grade(step)
+
+        return max(0, grade - current) if grade else 0
+
+    content["next_steps"] = sorted(steps, key=key)
+    content["next_three_actions"] = [step["title"] for step in content["next_steps"]]
+
+
+def _site_work_step(step: dict) -> bool:
+    text = _step_text(step)
+
+    return bool(WORK_WORDS.search(text) and SITE_WORDS.search(text))
+
+
+def keep_age_appropriate(content: dict, opportunities: list[dict], grade_level: str) -> list[str]:
+    """
+    A 9th grader (or younger) is never sent to volunteer or work at a plant, lab, hospital or other
+    work site: age and safety rules at those places. Such a step becomes an approved opportunity
+    (clubs, competitions and programs first), unless its own approved resource says it is for their grade.
+    Returns the titles replaced.
+    """
+
+    grade = plan_stages.grade_number(grade_level)
+
+    if grade is None or grade > 9:
+        return []
+
+    def allowed(step: dict) -> bool:
+        resource = step.get("resource")
+
+        return isinstance(resource, dict) and bool(AGE_OK.search(" ".join([resource.get("description", ""), *(resource.get("tags") or [])])))
+
+    def pick(used: set[str]) -> dict | None:
+        safe = [item for item in opportunities if not (WORK_WORDS.search(item["title"]) and SITE_WORDS.search(item["title"]))]
+        ranked = sorted(safe, key=lambda item: 0 if item.get("section") == "programs" else 1 if item.get("section") == "learn" else 2)
+
+        return next((item for item in ranked if item["id"] not in used and item.get("section") in {"programs", "learn"}), None)
+
+    def resource(item: dict) -> dict:
+        return {"id": item.get("id", ""), "title": item["title"], "url": item["url"], "description": item.get("description", ""), "kind": item.get("section_label") or item.get("kind", "")}
+
+    def named(step: dict) -> set[str]:
+        value = step.get("resource")
+
+        return {value.get("id", "")} if isinstance(value, dict) else set()
+
+    used: set[str] = set()
+
+    for step in content.get("next_steps", []):
+        used |= named(step)
+
+    for period in content.get("this_year", []):
+        for step in period.get("steps", []):
+            if isinstance(step, dict):
+                used |= named(step)
+
+    replaced: list[str] = []
+
+    for step in content.get("next_steps", []):
+        if _site_work_step(step) and not allowed(step):
+            item = pick(used)
+            replaced.append(step.get("title", ""))
+
+            if item:
+                used.add(item["id"])
+                step.update(
+                    {
+                        "title": f"Explore {item['title']}",
+                        "why": "It is a program you can start at your grade, picked from the school's approved list.",
+                        "how": item.get("description", ""),
+                        "resource": resource(item),
+                    }
+                )
+            else:
+                step["title"] = ""
+
+    content["next_steps"] = [step for step in content.get("next_steps", []) if (step.get("title") or "").strip()]
+
+    for period in content.get("this_year", []):
+        kept = []
+
+        for step in period.get("steps", []):
+            if isinstance(step, dict) and _site_work_step(step) and not allowed(step):
+                item = pick(used)
+                replaced.append(step.get("text", ""))
+
+                if item:
+                    used.add(item["id"])
+                    kept.append({"text": f"Explore {item['title']}", "how": item.get("description", ""), "resource": resource(item)})
+            else:
+                kept.append(step)
+
+        period["steps"] = kept
+
+    content["this_year"] = [period for period in content.get("this_year", []) if period.get("steps")]
+    content["next_three_actions"] = [step["title"] for step in content.get("next_steps", [])]
+
+    return replaced
 
 
 def apply_track(content: dict, profile: dict) -> None:
@@ -588,6 +726,7 @@ async def _generate_content(
     _progress("Checking every figure against official sources")
     content = _clean_content(text_clean.scrub_foreign(raw), grade_level, corpus)
     _attach_opportunities(content, opportunities)
+    keep_age_appropriate(content, opportunities, grade_level)
 
     focus = _focus_career(content, career_goal)
 
@@ -636,6 +775,7 @@ async def _generate_content(
 
     replace_counselor_referrals(content, scope)
     track_check.clean_plan(content, scope)
+    order_steps(content, grade_level)
 
     return content
 

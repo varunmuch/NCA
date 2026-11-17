@@ -24,6 +24,12 @@ test("making a career the goal", async ({ page }, info) => {
   await page.goto("/explore/software-developers");
   await page.getByRole("button", { name: "Make this my goal" }).click();
   await expect(page).toHaveURL(/\/plan/);
+
+  // Once it is the goal, the career page shows a state, not the button.
+  await page.goto("/explore/software-developers");
+  await expect(page.getByText("Your goal", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make this my goal" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open My Path" })).toBeVisible();
 });
 
 // Phase 1 simplified Home: one next step and the five-stage journey; the old duplicate

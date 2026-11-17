@@ -1328,6 +1328,9 @@ async def _turn_events(
                 # Whole sentences only; no empty items or headings left behind.
                 output["reply"] = grounding.tidy_markup(output["reply"]) or output["reply"]
 
+            if context.get("scholarship_question") and output.get("sources"):
+                output["sources"] = scholarship_lookup.prune_cited(output["reply"], output["sources"], context.get("scholarship_awards") or [])
+
             if direct_answer and info_request and not care:
                 # The answer came first; what would sharpen it is one short optional line after it.
                 optional = scholarship_answers.optional_line(info_request)

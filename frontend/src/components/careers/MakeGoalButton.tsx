@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Target } from "lucide-react";
+import { Check, Target } from "lucide-react";
 
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { useStudent } from "@/components/layout/StudentContext";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -27,8 +27,22 @@ export function MakeGoalButton({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { refresh } = useStudent();
+  const { me, refresh } = useStudent();
   const [busy, setBusy] = useState(false);
+  const [pathHref, setPathHref] = useState<string | null>(null);
+  const isGoal =
+    title.trim() !== "" && (me.profile.career_aspiration ?? "").trim().toLowerCase() === title.trim().toLowerCase();
+
+  useEffect(() => {
+    if (!isGoal) return;
+    let live = true;
+    void goalPathHref(title).then((href) => {
+      if (live) setPathHref(href);
+    });
+    return () => {
+      live = false;
+    };
+  }, [isGoal, title]);
 
   async function choose() {
     setBusy(true);
@@ -41,6 +55,19 @@ export function MakeGoalButton({
       toast(error instanceof Error ? error.message : "That didn't save. Please try again.", "error");
       setBusy(false);
     }
+  }
+
+  if (isGoal) {
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+        <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-4 text-sm font-semibold text-ink">
+          <Check aria-hidden className="size-4" /> Your goal
+        </span>
+        <ButtonLink href={pathHref ?? `/plan?generate=1&goal=${encodeURIComponent(title)}`} size={size} className="min-h-11">
+          Open My Path
+        </ButtonLink>
+      </div>
+    );
   }
 
   return (
