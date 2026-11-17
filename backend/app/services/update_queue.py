@@ -79,7 +79,7 @@ async def pending() -> list[dict]:
     return [_row(row) for row in rows]
 
 
-async def review(proposal_id: int, reviewer: str, approve: bool) -> dict:
+async def review(proposal_id: int, reviewer: str, approve: bool, before=None) -> dict:
     async with AsyncSessionLocal() as db:
         row = (await db.execute(text("SELECT id, source, data_file, target_id, change, entry, evidence, status, created_at, reviewed_at FROM update_proposals WHERE id = :i FOR UPDATE"), {"i": proposal_id})).first()
 
@@ -98,6 +98,11 @@ async def review(proposal_id: int, reviewer: str, approve: bool) -> dict:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         status = "approved" if approve else "rejected"
+
+        if before is not None:
+            # Apply the file change first: if it fails nothing is saved and the review can be retried.
+            await before({**item, "status": status})
+
         await db.execute(
             text("UPDATE update_proposals SET status = :s, reviewed_at = now(), reviewed_by = :r WHERE id = :i"),
             {"s": status, "r": reviewer, "i": proposal_id},

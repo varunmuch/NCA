@@ -1,4 +1,5 @@
 import type {
+  CareerDraft,
   ServiceHours,
   AcademicAnswers,
   PlanClarify,
@@ -398,6 +399,8 @@ export const api = {
 
   careersForMe: () =>
     request<{ careers: CareerSummary[]; has_signals: boolean }>("/careers/for-me"),
+
+  careerDraft: (slug: string) => request<CareerDraft>(`/careers/draft/${encodeURIComponent(slug)}`),
 
   career: (slug: string) => request<CareerDetail>(`/careers/${encodeURIComponent(slug)}`),
 

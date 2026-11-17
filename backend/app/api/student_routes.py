@@ -45,7 +45,7 @@ from app.services import account_service
 from app.services.rate_limit import limited
 from app.services import memory_manage
 from app.services import career_catalog, career_fit_service, college_cost_service
-from app.services import agent, career_expansion, field_quiz, greeting, interest_quiz, major_agent, quick_quiz, records_invite, service_hours, student_record
+from app.services import agent, career_expansion, career_web_fallback, field_quiz, greeting, interest_quiz, major_agent, quick_quiz, records_invite, service_hours, student_record
 from app.services import conversation_service as conversations
 from app.services import document_service as documents
 from app.services import plan_service as plans
@@ -962,6 +962,18 @@ async def careers_compare(slugs: str, student_id: str = Student):
             )
 
     return {"careers": selected}
+
+
+@router.get("/careers/draft/{slug}")
+async def career_draft(slug: str, student_id: str = Student):
+    """A page drafted from web sources, labeled and cited. 404 once staff reject it or approve it."""
+
+    page = career_web_fallback.public_draft(slug)
+
+    if page is None:
+        raise HTTPException(status_code=404, detail="Career not found.")
+
+    return page
 
 
 @router.get("/careers/{slug}")

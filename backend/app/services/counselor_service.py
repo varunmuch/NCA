@@ -30,7 +30,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.llm import BUSY_MESSAGE, LLMBusy, LLMError, background_completion, chat_json, chat_stream, llm_calls
 from app.db.models import Conversation, Message, SavedCareer
 from app.models.profile import StudentProfile
-from app.services import agent, career_catalog, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, plan_service, record_updates, records_invite, safety, scholarship_lookup, service_hours, student_record, text_clean, track_check, tracks, unstuck
+from app.services import agent, career_catalog, career_web_fallback, confirm_cards, escalation_service, career_expansion, college_match, info_needs, glossary_service, grounding, scholarship_answers, major_agent, next_step_service, plan_service, record_updates, records_invite, safety, scholarship_lookup, service_hours, student_record, text_clean, track_check, tracks, unstuck
 from app.services.career_path_service import generate_career_path
 from app.services.certification_service import generate_certification_guidance
 from app.memory import service as memory_service
@@ -511,6 +511,16 @@ def _career_page_note(page: dict | None) -> str:
     if not page:
         return ""
 
+    if page.get("draft"):
+        return (
+            f"\n\n## A page for the career the student named\n"
+            f"The app made a draft page for {page['title']} from web sources. A school counselor hasn't checked it yet. "
+            f"Say that in a few words and invite them to open it. Do not state any pay, job growth or education facts about it yourself."
+        )
+
+    if page.get("unavailable"):
+        return ""
+
     if page.get("slug"):
         return (
             f"\n\n## A page for the career the student named\n"
@@ -521,7 +531,7 @@ def _career_page_note(page: dict | None) -> str:
 
     return (
         f"\n\n## A page for the career the student named\n"
-        f"The app is preparing a page for \"{page['phrase']}\" from official job data. "
+        f"The app is preparing a page for \"{page['phrase']}\". "
         f"Never say the career isn't listed."
     )
 
@@ -1147,7 +1157,7 @@ async def _turn_events(
 
     if goals:
         yield _progress("career_page")
-        page_task = asyncio.create_task(career_expansion.ensure_career(goals[0]))
+        page_task = asyncio.create_task(career_web_fallback.ensure_with_fallback(goals[0], care=care))
 
         try:
             # A page within an occupation we have is ready in milliseconds.
@@ -1245,6 +1255,11 @@ async def _turn_events(
                     context["career_page"] = _page_info(await asyncio.wait_for(asyncio.shield(page_task), timeout=20))
                 except Exception:
                     logger.warning("Career page wasn't ready in time")
+            if not care and (context.get("career_page") or {}).get("unavailable"):
+                # Code-built, so the answer is honest whatever the model said.
+                honest = " " + career_web_fallback.HONEST_REPLY
+                yield {"event": "delta", "text": honest}
+                reply = (reply + honest).strip()
             output = _validate_output(
                 {**extras, "reply": reply},
                 recent_student_text(context, text),
@@ -1274,6 +1289,9 @@ async def _turn_events(
                 awards = context.get("scholarship_awards") or []
                 names = [*scholarship_lookup.cached_names(), *(award["name"] for award in awards)]
                 output["reply"] = scholarship_lookup.enforce_wording(output["reply"], names)
+                # Every award named needs a dated, allow-listed source from this turn, or its sentence goes.
+                output["reply"], _ = scholarship_answers.remove_unsourced_awards(output["reply"], awards, context.get("scholarship_corpus", ""))
+                output["reply"] = scholarship_answers.ensure_may_qualify(output["reply"], awards)
                 output["sources"] = [*output.get("sources", []), *scholarship_lookup.cited_sources(output["reply"], awards)]
 
                 # An award that is in neither the cache nor this turn's pages is answered in code, never treated as real.
@@ -1576,7 +1594,7 @@ def _cap_extras(metadata: dict) -> None:
 def _lead_sources_with(context: dict, page: dict | None) -> None:
     """The named career's own facts become source S1 for this turn."""
 
-    if not page or not page.get("slug"):
+    if not page or not page.get("slug") or page.get("draft"):
         return
 
     from app.services.context_service import BUDGET_SOURCES, _fit, build_sources, sources_block
@@ -1587,6 +1605,13 @@ def _lead_sources_with(context: dict, page: dict | None) -> None:
 
 
 def _page_info(outcome: dict | None) -> dict | None:
+    if outcome and outcome.get("result") == "unavailable":
+        return {"phrase": outcome.get("phrase", ""), "unavailable": True}
+
+    if outcome and outcome.get("result") == "draft" and outcome.get("slug"):
+        # A page drafted from web sources, not yet checked: never an official career.
+        return {"slug": outcome["slug"], "title": outcome["title"], "created": False, "note": "", "draft": True}
+
     if not outcome or not outcome.get("slug"):
         return None
 
@@ -1607,6 +1632,11 @@ def _attach_career_page(output: dict, page: dict | None) -> None:
     """The named career leads the cards, with buttons to open it and build a roadmap."""
 
     if not page or not page.get("slug"):
+        return
+
+    if page.get("draft"):
+        # A web draft gets a link only: no career card, so it stays out of every recommendation list.
+        output["open_career"] = {**page, "href": f"/explore/draft/{page['slug']}"}
         return
 
     output["open_career"] = page

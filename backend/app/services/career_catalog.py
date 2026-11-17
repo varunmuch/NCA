@@ -123,7 +123,15 @@ def load_catalog() -> dict:
     added = load_added()
     known = {career["onet_code"] for career in data["careers"]} | {career["slug"] for career in data["careers"]}
 
+    pending_family = []
+
     for career in added["careers"]:
+        # An approved web career whose family staff haven't set: its page works, but it stays out of
+        # quiz, "Picked for you", search and rankings (they read data["careers"]).
+        if career.get("family_pending"):
+            pending_family.append(career)
+            continue
+
         # A title page ("AI Engineer") shares its occupation's code.
         if career.get("variant_of"):
             if career["slug"] not in known:
@@ -135,6 +143,10 @@ def load_catalog() -> dict:
 
     data["careers"].sort(key=lambda career: career["title"])
     data["by_slug"] = {career["slug"]: career for career in data["careers"]}
+
+    for career in pending_family:
+        data["by_slug"].setdefault(career["slug"], career)
+
     data["by_code"] = {career["onet_code"]: career for career in data["careers"] if not career.get("variant_of")}
     # Everyday job titles ("marine biologist") -> catalog slug.
     data["aliases"] = {phrase: slug for phrase, slug in added["aliases"].items() if slug in data["by_slug"]}

@@ -5,7 +5,7 @@ email (see app.services.staff_service).
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.services import escalation_service, staff_service, update_queue
+from app.services import career_web_fallback, escalation_service, staff_service, update_queue
 
 
 router = APIRouter(prefix="/api/v1/staff")
@@ -48,9 +48,9 @@ async def staff_pending_updates(staff_id: str = Staff):
 
 @router.post("/updates/{proposal_id}/approve")
 async def staff_approve_update(proposal_id: int, staff_id: str = Staff):
-    return await update_queue.review(proposal_id, staff_id, True)
+    return await update_queue.review(proposal_id, staff_id, True, before=career_web_fallback.apply_review)
 
 
 @router.post("/updates/{proposal_id}/reject")
 async def staff_reject_update(proposal_id: int, staff_id: str = Staff):
-    return await update_queue.review(proposal_id, staff_id, False)
+    return await update_queue.review(proposal_id, staff_id, False, before=career_web_fallback.apply_review)

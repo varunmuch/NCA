@@ -59,6 +59,18 @@ export function CounselorAvatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) 
 
 /** The page the counselor opened for the career the student named. */
 function OpenCareer({ page, onSend }: { page: NonNullable<MessageMetadata["open_career"]>; onSend?: (text: string) => void }) {
+  if (page.draft) {
+    // A web-sourced draft: a plain link chip, no goal or save buttons.
+    return (
+      <Link
+        href={page.href ?? `/explore/draft/${page.slug}`}
+        className="mt-4 inline-flex min-h-11 items-center rounded-full border-2 border-dashed border-line-strong bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-surface"
+      >
+        Open the draft page (not yet checked)
+      </Link>
+    );
+  }
+
   return (
     <div className="mt-4 rounded-xl border border-line bg-surface p-4">
       <p className="text-sm text-ink-muted">{page.created ? "New career page" : "Career page"}</p>
@@ -611,6 +623,13 @@ export function MessageBubble({
                   </a>
                 ) : (
                   source.title
+                )}
+                {/* Rule 11: a live result shows when it was fetched; a cached one when it was last checked. */}
+                {(source.fetched_at || source.as_of) && (
+                  <span className="text-ink-soft">
+                    {" "}
+                    ({source.fetched_at ? "checked" : "as of"} {(source.fetched_at || source.as_of || "").slice(0, 10)})
+                  </span>
                 )}
               </span>
             ))}

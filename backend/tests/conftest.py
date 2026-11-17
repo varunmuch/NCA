@@ -3,6 +3,7 @@ Every test sees only the committed catalog: the careers students have added
 on this server (storage/catalog/) are swapped for an empty store.
 """
 
+import asyncio
 import os
 
 import pytest
@@ -11,13 +12,16 @@ import pytest
 os.environ.setdefault("CIE_MEMORY", "0")
 os.environ.setdefault("CIE_EMBEDDER", "hash")
 
-from app.services import career_catalog, field_quiz, next_step_service
+from app.services import career_catalog, career_web_fallback, field_quiz, next_step_service
 
 
 @pytest.fixture(autouse=True)
 def empty_added_store(tmp_path, monkeypatch):
     monkeypatch.setattr(career_catalog, "ADDED_PATH", tmp_path / "added_careers.json")
     monkeypatch.setattr(field_quiz, "ADDED_ITEMS_PATH", tmp_path / "field_quiz_items.json")
+    monkeypatch.setattr(career_web_fallback, "DRAFTS_PATH", tmp_path / "draft_careers.json")
+    # Each test runs its own event loop, so it gets its own lock.
+    monkeypatch.setattr(career_web_fallback, "_lock", asyncio.Lock())
     career_catalog.reload_catalog()
     yield
     career_catalog.reload_catalog()

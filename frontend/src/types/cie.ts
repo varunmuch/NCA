@@ -133,7 +133,7 @@ export type MessageMetadata = {
   // Figures or names removed because no source supported them.
   grounding?: { removed: { kind: string; text: string }[] };
   // The career page the counselor opened for a career the student named.
-  open_career?: { slug: string; title: string; created: boolean; note: string };
+  open_career?: { slug: string; title: string; created?: boolean; note?: string; draft?: boolean; href?: string };
   // Record fields the counselor updated from what the student said.
   record_updates?: RecordUpdate[];
   // Things the counselor did or started for the student this turn.
@@ -231,6 +231,8 @@ export type CounselorStreamEvent =
 
 export type CareerSummary = {
   slug: string;
+  // Absent means official; a web-sourced draft is "draft".
+  status?: "official" | "draft";
   title: string;
   family: string;
   family_label: string;
@@ -1066,4 +1068,27 @@ export type MemorySettings = {
   paused: boolean;
   retention_days: number | null;
   share_facts_with_staff: boolean;
+};
+
+/** A fact on a web-sourced draft page: the value and where it came from. */
+export type CitedFact = { value: string; source: string; url: string; fetched_at: string };
+
+/** A career page drafted from web sources; a counselor has not checked it yet. */
+export type CareerDraft = {
+  slug: string;
+  title: string;
+  status: "draft";
+  source_kind: "web_draft";
+  label: string;
+  note: string;
+  fields: {
+    summary: CitedFact | null;
+    tasks: CitedFact[];
+    pay: CitedFact | null;
+    growth: CitedFact | null;
+    education: CitedFact | null;
+  };
+  sources: { title: string; url: string; fetched_at: string }[];
+  missing: string[];
+  missing_note: string;
 };

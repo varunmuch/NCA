@@ -288,13 +288,17 @@ function Sidebar({
 }
 
 function MobileTopBar({ onMenu }: { onMenu: () => void }) {
+  const { me, email } = useStudent();
+  // The name must contain the visible initials (WCAG label in name).
+  const initials = initialsFor(me.profile.preferred_name || me.profile.name || "", email);
+
   return (
     <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b-2 border-black/5 bg-white px-4 lg:hidden">
       <BrandMark />
       <button
         type="button"
         onClick={onMenu}
-        aria-label="Open account menu"
+        aria-label={`${initials}, open account menu`}
         className="flex items-center gap-1.5 rounded-full border-2 border-black/5 bg-white py-1 pl-1 pr-2.5 shadow-[var(--shadow-raised)]"
       >
         <Avatar size="sm" />
