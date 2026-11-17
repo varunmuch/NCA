@@ -2,7 +2,7 @@
 Draft the NeoCity tracks proposal (never applied to app/data: CLAUDE.md rule 11).
 
 Reads docs/sources/neocity-pathways.md (the sheet) and the existing sourced career data, and
-writes harness/research/proposals/<date>-neocity-tracks.json. The `leads_to` careers are chosen
+writes docs/proposals/data/<date>-neocity-tracks.json. The `leads_to` careers are chosen
 here by a fixed rule, never by a model.
 
     cd backend && .venv/bin/python -m scripts.build_track_proposal
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / "docs" / "sources" / "neocity-pathways.md"
-OUT = ROOT / "harness" / "research" / "proposals" / "2026-11-12-neocity-tracks.json"
+OUT = ROOT / "docs" / "proposals" / "data" / "2026-11-12-neocity-tracks.json"
 CATALOG = ROOT / "backend" / "app" / "data" / "neocity_courses.json"
 
 SOURCE = "NeoCity Pathways four-year plan"

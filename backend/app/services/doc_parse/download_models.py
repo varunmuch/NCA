@@ -2,7 +2,7 @@
 One-time, online step: fetch Docling's layout and table models to disk.
 
 Run by a person on a machine that may use the network, then review the
-licenses listed in harness/runs/phase7-doc-parse.md:
+licenses listed in docs/doc-parse-models.md:
 
     cd backend && .venv/bin/python -m app.services.doc_parse.download_models
 

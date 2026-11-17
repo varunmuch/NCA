@@ -8,7 +8,7 @@ Run the seed cases in tests/evals/outcomes.json and print METRICS (the names the
 
 Usage (from backend/):
   .venv/bin/python -m scripts.run_outcome_evals --kind next_step --json
-  python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_outcome_evals --kind unstuck --label x --json
+  python3 infra/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_outcome_evals --kind unstuck --label x --json
 Cases are add-only; this file never edits them.
 """
 

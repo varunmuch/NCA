@@ -2,7 +2,7 @@
 Measure the memory store on synthetic data, so the design is checked, not assumed.
 
   CIE_TEST_OWNER_URL=... CIE_TEST_APP_URL=... python -m scripts.memory_store_bench [--students 30] [--chunks 2000] [--queries 150] [--keep] [--metrics] [--skip-hnsw]
-  (or: python3 harness/dev/dev_db.py bench ...)
+  (or: python3 infra/dev/dev_db.py bench ...)
 
 Needs a migrated pgvector database. Writes rows for students named bench-NNN and removes them
 at the end (pass --keep to leave them). Reports:

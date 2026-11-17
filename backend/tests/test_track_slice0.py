@@ -20,7 +20,7 @@ from app.services import sharing, staff_service
 from app.services import pathways, plan_service, quick_quiz, school_courses, track_check, track_service, tracks
 
 ROOT = Path(__file__).resolve().parents[2]
-PROPOSAL = ROOT / "harness" / "research" / "proposals" / "2026-11-12-neocity-tracks.json"
+PROPOSAL = ROOT / "docs" / "proposals" / "data" / "2026-11-12-neocity-tracks.json"
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "neocity_tracks_fixture.json").read_text(encoding="utf-8"))
 TODAY = json.loads(school_courses.PATH.read_text(encoding="utf-8"))
 BIO, ENG, CS = "biomedical", "engineering", "computer-science-ai"
@@ -83,6 +83,7 @@ def _sheet():
     return out
 
 
+@pytest.mark.skipif(not PROPOSAL.exists() or not (ROOT / "docs" / "sources" / "neocity-pathways.md").exists(), reason="track draft and sheet transcription were removed by the person; nothing to compare")
 def test_proposal_matches_the_sheet_cell_for_cell():
     proposal = json.loads(PROPOSAL.read_text(encoding="utf-8"))
     sheet = _sheet()

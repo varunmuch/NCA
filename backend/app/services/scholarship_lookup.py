@@ -6,7 +6,7 @@ reads a few official pages LIVE, from a fixed list built in code, and names only
 in the local cache (college_scholarships.json) or on a page fetched and cited this turn.
 
 Rules kept here:
-- Only https URLs whose host matches harness/research/allowed_domains.txt (read at runtime) are
+- Only https URLs whose host matches backend/app/data/allowed_domains.txt (read at runtime) are
   fetched; a redirect is followed by hand and refused when its target is off the list.
 - Nothing about the student goes into a request: the lookup only receives college ids. GET only,
   fixed User-Agent, no cookies, no query strings.
@@ -35,7 +35,7 @@ from app.services import update_queue
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[3]
-DOMAINS_FILE = ROOT / "harness" / "research" / "allowed_domains.txt"
+DOMAINS_FILE = ROOT / "backend" / "app" / "data" / "allowed_domains.txt"
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "college_scholarships.json"
 DATA_NAME = "college_scholarships.json"
 

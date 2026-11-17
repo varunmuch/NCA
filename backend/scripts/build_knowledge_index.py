@@ -13,7 +13,7 @@ changes only the source, url or date updates those fields and keeps the vector. 
 came from a different model is re-embedded. Chunks no longer in the data files are removed.
 
 Writes as the OWNER role (knowledge is read-only to the app role cie_app). The owner URL comes from
-CIE_KNOWLEDGE_OWNER_URL, or CIE_TEST_OWNER_URL (set by `python3 harness/dev/dev_db.py exec`).
+CIE_KNOWLEDGE_OWNER_URL, or CIE_TEST_OWNER_URL (set by `python3 infra/dev/dev_db.py exec`).
 Public data only: no student data passes through here.
 """
 
@@ -366,7 +366,7 @@ async def run(corpora=CORPORA, *, dry_run: bool = False, repo=None, embedder=Non
     if repo is None:
         url = owner_url()
         if not url:
-            raise SystemExit("No owner database URL. Set CIE_KNOWLEDGE_OWNER_URL (or use: python3 harness/dev/dev_db.py exec ...).")
+            raise SystemExit("No owner database URL. Set CIE_KNOWLEDGE_OWNER_URL (or use: python3 infra/dev/dev_db.py exec ...).")
         repo = PgRepo(url)
 
     try:

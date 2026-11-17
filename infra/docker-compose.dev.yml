@@ -1,7 +1,7 @@
 # Local development database: Postgres 16 with pgvector, on port 5433 so it never
 # collides with another Postgres on 5432. Not for production.
 #
-#   python3 harness/dev/dev_db.py up      (generates backend/.env.dev with random passwords, then runs this)
+#   python3 infra/dev/dev_db.py up      (generates backend/.env.dev with random passwords, then runs this)
 #
 # The production compose file's Postgres needs the same one-line change:
 #   image: postgres:16   ->   image: pgvector/pgvector:pg16   (same major version, data compatible)

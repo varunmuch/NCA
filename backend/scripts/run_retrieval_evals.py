@@ -1,7 +1,7 @@
 """
 Retrieval evals: do the right memories and the right public knowledge come back?
 
-  python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_retrieval_evals [--json]
+  python3 infra/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_retrieval_evals [--json]
   CIE_EMBEDDER=granite-r2-small | hash   picks the embedder (default: the configured one)
 
 Golden set: backend/tests/evals/retrieval_golden.json (synthetic students; no real data).
@@ -49,7 +49,7 @@ def _checked_urls() -> tuple[str, str]:
     owner, app = os.getenv("CIE_TEST_OWNER_URL"), os.getenv("CIE_TEST_APP_URL")
 
     if not owner or not app:
-        raise SystemExit("Needs the dev database: python3 harness/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_retrieval_evals")
+        raise SystemExit("Needs the dev database: python3 infra/dev/dev_db.py exec backend/.venv/bin/python -m scripts.run_retrieval_evals")
 
     name = owner.rsplit("/", 1)[-1].split("?")[0]
     if not name.startswith(("cie_dev", "cie_test", "cie_kit")) or "localhost" not in owner and "127.0.0.1" not in owner:

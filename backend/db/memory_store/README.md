@@ -77,11 +77,11 @@ async with student_scope(AsyncSessionLocal, student_id) as db:
 ## Run it locally
 
 ```bash
-python3 harness/dev/dev_db.py up        # Postgres 16 + pgvector in Docker; writes backend/.env.dev with random passwords
-python3 harness/dev/dev_db.py migrate   # builds the database as your app does (init_db, stamp 0005, upgrade head), then applies roles.sql
-python3 harness/dev/dev_db.py status    # reachable; pgvector 0.8.x; migration 0006_knowledge_memory
-python3 harness/dev/dev_db.py pytest backend/tests/integration/test_memory_store.py
-python3 harness/dev/dev_db.py bench --students 30 --chunks 2000     # add --skip-hnsw to skip the slow index experiment
+python3 infra/dev/dev_db.py up        # Postgres 16 + pgvector in Docker; writes backend/.env.dev with random passwords
+python3 infra/dev/dev_db.py migrate   # builds the database as your app does (init_db, stamp 0005, upgrade head), then applies roles.sql
+python3 infra/dev/dev_db.py status    # reachable; pgvector 0.8.x; migration 0006_knowledge_memory
+python3 infra/dev/dev_db.py pytest backend/tests/integration/test_memory_store.py
+python3 infra/dev/dev_db.py bench --students 30 --chunks 2000     # add --skip-hnsw to skip the slow index experiment
 ```
 
 Behind the scenes `migrate` does what a fresh database needs: your baseline migration `0001` is a no-op, so tables come
@@ -89,7 +89,7 @@ from `app.db.init_db`, then `alembic stamp 0005_agent_activity` (not `head`: hea
 then `db/memory_store/roles.sql`. `roles.sql` is safe to re-run, and must be re-run whenever the tables are recreated
 or a migration adds a table, because the grants live on the tables; `migrate` always re-applies it.
 
-No Docker? Use your own local Postgres 16 with pgvector: `CIE_DEV_USE_EXISTING=1 python3 harness/dev/dev_db.py up`, then edit
+No Docker? Use your own local Postgres 16 with pgvector: `CIE_DEV_USE_EXISTING=1 python3 infra/dev/dev_db.py up`, then edit
 `backend/.env.dev` to match. The tool only ever touches a localhost database named `cie_dev*`, `cie_test*` or `cie_kit*`.
 Set `CIE_EMBEDDING_DIM` before the first `migrate` if you do not want 384.
 

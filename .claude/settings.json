@@ -1,7 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python3 harness/eval_code.py *)",
       "Bash(cd backend && .venv/bin/python -m scripts.run_evals *)",
       "Bash(cd backend && .venv/bin/python -m scripts.compare_evals *)",
       "Bash(cd backend && .venv/bin/python -m pytest *)",
@@ -9,24 +8,10 @@
       "Bash(git diff *)",
       "Bash(git status *)",
       "Bash(git rev-parse *)",
-      "Bash(python3 harness/peek.py *)",
-      "Bash(python3 harness/mem.py *)",
-      "Bash(python3 harness/evalrun.py *)",
-      "Bash(python3 harness/phase.py status*)",
-      "Bash(python3 harness/phase.py show *)",
-      "Bash(python3 harness/phase.py start *)",
-      "Bash(python3 harness/phase.py check *)",
-      "Bash(python3 harness/phase.py report *)",
-      "Bash(python3 harness/phase.py dashboard)",
-      "Bash(python3 harness/dev/dev_db.py status)",
-      "Bash(python3 harness/dev/dev_db.py migrate)",
-      "Bash(python3 harness/dev/dev_db.py pytest *)",
-      "Bash(python3 harness/dev/dev_db.py bench *)",
-      "mcp__duckduckgo__search",
-      "mcp__duckduckgo__fetch_content",
-      "mcp__duckduckgo__expand_link",
-      "Bash(python3 harness/checks/proposals.py *)",
-      "Bash(python3 harness/checks/sourced_data.py *)"
+      "Bash(python3 infra/dev/dev_db.py status)",
+      "Bash(python3 infra/dev/dev_db.py migrate)",
+      "Bash(python3 infra/dev/dev_db.py pytest *)",
+      "Bash(python3 infra/dev/dev_db.py bench *)"
     ],
     "deny": [
       "Read(./backend/.env)",
@@ -34,40 +19,6 @@
       "Read(./frontend/.env*)",
       "Read(./backend/storage/**)",
       "Read(./backend/.env.dev)"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\""
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/post_edit.py\""
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_start.py\""
-          }
-        ]
-      }
     ]
   }
 }

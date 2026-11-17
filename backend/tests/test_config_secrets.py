@@ -39,7 +39,7 @@ def test_dev_tool_and_ci_defaults_are_valid():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
-    default = re.search(r'"CIE_AUTH_BRIDGE_SECRET", "([^"]+)"', (root / "harness/dev/dev_db.py").read_text()).group(1)
+    default = re.search(r'"CIE_AUTH_BRIDGE_SECRET", "([^"]+)"', (root / "infra/dev/dev_db.py").read_text()).group(1)
     check_bridge_secret(default)
 
     for value in re.findall(r"CIE_AUTH_BRIDGE_SECRET: (\S+)", (root / ".github/workflows/ci.yml").read_text()):
